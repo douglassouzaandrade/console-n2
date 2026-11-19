@@ -2,6 +2,7 @@ import base64
 import hashlib
 import os
 import re
+import time
 
 import paramiko
 
@@ -31,8 +32,8 @@ def _conectar():
 
 
 def _exec(t, comando):
-    canal = t.open_session(timeout=10)
-    canal.settimeout(10)
+    canal = t.open_session(timeout=20)
+    canal.settimeout(20)
     canal.exec_command(comando)
     saida = canal.makefile("r").read().decode("utf-8", errors="replace").strip()
     erro = canal.makefile_stderr("r").read().decode("utf-8", errors="replace").strip()

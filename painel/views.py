@@ -209,6 +209,8 @@ def api_ssh_alterar(request):
     except sshmod.IdentidadeInvalida:
         return JsonResponse({"ok": False, "erro": "Identidade do servidor nao confere"})
     except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao alterar por SSH")
         return JsonResponse({"ok": False, "erro": "Falha ao executar a operacao por SSH"})
 
 
@@ -225,4 +227,6 @@ def api_ssh_restaurar(request):
             _limpar_original()
         return JsonResponse({"ok": r["ok"], **r})
     except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao restaurar por SSH")
         return JsonResponse({"ok": False, "erro": "Falha ao restaurar por SSH"})
