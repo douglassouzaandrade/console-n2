@@ -156,6 +156,23 @@ def api_email_enviar(request):
 
 from . import ssh as sshmod
 
+from .models import EstadoSistema
+
+
+def _original_hostname():
+    e = EstadoSistema.objects.filter(chave="hostname_original").first()
+    return e.valor if e else None
+
+
+def _guardar_original(valor):
+    EstadoSistema.objects.update_or_create(
+        chave="hostname_original", defaults={"valor": valor})
+
+
+def _limpar_original():
+    EstadoSistema.objects.filter(chave="hostname_original").delete()
+
+
 
 @requer_perfil("administrador", "operador", "leitor")
 def pagina_ssh(request):
@@ -167,7 +184,7 @@ def pagina_ssh(request):
 def api_ssh_info(request):
     try:
         return JsonResponse({"ok": True, **sshmod.informacoes(),
-                             "original": request.session.get("hostname_original")})
+                             "original": _original_hostname()})
     except sshmod.IdentidadeInvalida:
         return JsonResponse({"ok": False, "erro":
             "Identidade do servidor SSH nao confere. Conexao recusada."})
@@ -184,11 +201,11 @@ def api_ssh_alterar(request):
             "Nome invalido: use letras minusculas, numeros e hifen (ate 32)"}, status=400)
     try:
         info = sshmod.informacoes()
-        if "hostname_original" not in request.session:
-            request.session["hostname_original"] = info["hostname"]
+        if not _original_hostname():
+            _guardar_original(info["hostname"])
         r = sshmod.alterar_hostname(novo)
         return JsonResponse({"ok": r["ok"], **r,
-                             "original": request.session["hostname_original"]})
+                             "original": _original_hostname()})
     except sshmod.IdentidadeInvalida:
         return JsonResponse({"ok": False, "erro": "Identidade do servidor nao confere"})
     except Exception:
@@ -198,14 +215,14 @@ def api_ssh_alterar(request):
 @requer_perfil("administrador")
 @require_POST
 def api_ssh_restaurar(request):
-    original = request.session.get("hostname_original")
+    original = _original_hostname()
     if not original:
         return JsonResponse({"ok": False, "erro": "Nao ha valor original registrado"},
                             status=400)
     try:
         r = sshmod.alterar_hostname(original)
         if r["ok"]:
-            del request.session["hostname_original"]
+            _limpar_original()
         return JsonResponse({"ok": r["ok"], **r})
     except Exception:
         return JsonResponse({"ok": False, "erro": "Falha ao restaurar por SSH"})
