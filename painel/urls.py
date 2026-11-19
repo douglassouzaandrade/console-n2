@@ -17,5 +17,9 @@ urlpatterns = [
     path("api/email/listar/", views.api_email_listar, name="api_email_listar"),
     path("api/email/ler/", views.api_email_ler, name="api_email_ler"),
     path("api/email/enviar/", views.api_email_enviar, name="api_email_enviar"),
+    path("ssh/", views.pagina_ssh, name="pagina_ssh"),
+    path("api/ssh/info/", views.api_ssh_info, name="api_ssh_info"),
+    path("api/ssh/alterar/", views.api_ssh_alterar, name="api_ssh_alterar"),
+    path("api/ssh/restaurar/", views.api_ssh_restaurar, name="api_ssh_restaurar"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]
