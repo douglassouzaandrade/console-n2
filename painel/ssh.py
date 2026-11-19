@@ -66,3 +66,21 @@ def alterar_hostname(novo):
                 "ok": codigo == 0 and atual == novo}
     finally:
         t.close()
+
+
+SERVICOS_LOG = ("apache", "vsftpd", "postfix", "dovecot", "ssh")
+
+
+def consultar_logs(servico, linhas):
+    if servico not in SERVICOS_LOG:
+        raise ValueError("Servico invalido")
+    linhas = int(linhas)
+    if not 1 <= linhas <= 200:
+        raise ValueError("Linhas invalido")
+    t = _conectar()
+    try:
+        codigo, saida, erro = _exec(
+            t, f"sudo -n /usr/local/sbin/console-logs {servico} {linhas}")
+        return {"codigo": codigo, "saida": saida, "erro": erro}
+    finally:
+        t.close()

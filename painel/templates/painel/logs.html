@@ -1,0 +1,31 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>Logs técnicos</h1>
+<p>Consultados no Debian por SSH, com script restrito e limite de linhas.</p>
+<label for="servico">Serviço</label>
+<select id="servico">{% for s in servicos %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+<label for="linhas">Linhas</label>
+<select id="linhas"><option>20</option><option selected>50</option><option>100</option><option>200</option></select>
+<label for="filtro">Filtro</label>
+<input id="filtro" maxlength="60" placeholder="texto (opcional)">
+<button id="consultar">Consultar</button>
+<div id="status" style="margin:.5rem 0"></div>
+<div id="aviso" role="alert" style="color:#a00"></div>
+<pre id="saida" style="background:#111;color:#ddd;padding:.8rem;max-height:420px;overflow:auto;white-space:pre-wrap"></pre>
+<script>
+async function consultar() {
+  const aviso = document.getElementById('aviso'); aviso.textContent = '';
+  const st = document.getElementById('status'); st.textContent = 'Em andamento…';
+  const q = new URLSearchParams({servico: servico.value, linhas: linhas.value, filtro: filtro.value});
+  try {
+    const r = await fetch('{% url "api_logs" %}?' + q, {signal: AbortSignal.timeout(30000)});
+    if (r.status === 403 || r.redirected) throw new Error('Sessão expirada ou sem permissão');
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    document.getElementById('saida').textContent = d.linhas.length ? d.linhas.join('\n') : '(nenhuma linha)';
+    st.textContent = '✔ ' + d.linhas.length + ' linhas de ' + d.servico + ' · ' + new Date().toLocaleTimeString();
+  } catch (e) { st.textContent = '✖ Falha'; aviso.textContent = e.message; }
+}
+document.getElementById('consultar').onclick = consultar;
+</script>
+{% endblock %}

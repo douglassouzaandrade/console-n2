@@ -230,3 +230,34 @@ def api_ssh_restaurar(request):
         import logging
         logging.getLogger(__name__).exception("Falha ao restaurar por SSH")
         return JsonResponse({"ok": False, "erro": "Falha ao restaurar por SSH"})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def pagina_logs(request):
+    return render(request, "painel/logs.html",
+                  {"perfil": perfil_do_usuario(request.user),
+                   "servicos": sshmod.SERVICOS_LOG})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_logs(request):
+    servico = request.GET.get("servico", "")
+    linhas = request.GET.get("linhas", "50")
+    filtro = request.GET.get("filtro", "").strip()[:60]
+    if servico not in sshmod.SERVICOS_LOG or not linhas.isdigit() \
+            or not 1 <= int(linhas) <= 200:
+        return JsonResponse({"ok": False, "erro": "Parametros invalidos"}, status=400)
+    try:
+        r = sshmod.consultar_logs(servico, linhas)
+        if r["codigo"] != 0:
+            return JsonResponse({"ok": False, "erro": "O servidor recusou a consulta"})
+        linhas_log = r["saida"].splitlines()
+        if filtro:
+            linhas_log = [l for l in linhas_log if filtro.lower() in l.lower()]
+        return JsonResponse({"ok": True, "servico": servico, "linhas": linhas_log})
+    except sshmod.IdentidadeInvalida:
+        return JsonResponse({"ok": False, "erro": "Identidade do servidor nao confere"})
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao consultar logs")
+        return JsonResponse({"ok": False, "erro": "Falha ao consultar os logs"})
