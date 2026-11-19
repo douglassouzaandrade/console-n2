@@ -1,0 +1,68 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>SSH · OpenSSH</h1>
+<p>Conexão SSH real do backend com a conta técnica, chave própria e identidade do servidor verificada.</p>
+<button id="atualizar">Consultar servidor</button>
+<div id="aviso" role="alert" style="color:#a00;margin:.5rem 0"></div>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+  <tr><th>Usuário SSH</th><td id="usuario">–</td></tr>
+  <tr><th>Hostname estático</th><td id="hostname">–</td></tr>
+  <tr><th>Impressão digital verificada</th><td id="impressao">–</td></tr>
+  <tr><th>IPs</th><td><pre id="ips" style="margin:0">–</pre></td></tr>
+  <tr><th>Valor original registrado</th><td id="original">–</td></tr>
+</table>
+
+{% if perfil == "administrador" %}
+<h2>Alterar temporariamente o nome do servidor</h2>
+<form id="form">
+  {% csrf_token %}
+  <label for="nome">Novo nome (minúsculas, números e hífen)</label><br>
+  <input id="nome" name="nome" value="servidor-n2-teste" maxlength="32"
+         pattern="[a-z0-9]([a-z0-9\-]{0,30}[a-z0-9])?" required>
+  <button type="submit">Alterar</button>
+  <button type="button" id="restaurar">Restaurar original</button>
+</form>
+<div id="resultado" role="status" style="margin-top:.5rem"></div>
+{% else %}
+<p><em>Somente o administrador pode alterar o nome do servidor.</em></p>
+{% endif %}
+
+<script>
+const csrf = () => document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+async function consultar() {
+  const aviso = document.getElementById('aviso'); aviso.textContent = '';
+  try {
+    const r = await fetch('{% url "api_ssh_info" %}', {signal: AbortSignal.timeout(20000)});
+    if (r.status === 403 || r.redirected) throw new Error('Sessão expirada ou sem permissão');
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    document.getElementById('usuario').textContent = d.usuario;
+    document.getElementById('hostname').textContent = d.hostname;
+    document.getElementById('impressao').textContent = d.impressao;
+    document.getElementById('ips').textContent = d.ips;
+    document.getElementById('original').textContent = d.original || '(nenhuma alteração pendente)';
+  } catch (e) { aviso.textContent = 'Falha: ' + e.message; }
+}
+async function acao(url, corpo) {
+  const res = document.getElementById('resultado');
+  res.textContent = 'Em andamento…';
+  try {
+    const r = await fetch(url, {method: 'POST', body: corpo,
+      headers: {'X-CSRFToken': csrf()}, signal: AbortSignal.timeout(30000)});
+    if (r.status === 403) throw new Error('Sem permissão');
+    const d = await r.json();
+    res.textContent = d.ok
+      ? '✔ Concluído. Anterior: ' + d.anterior + ' · Atual: ' + d.atual
+      : '✖ ' + (d.erro || 'Operação não confirmada');
+    consultar();
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+}
+document.getElementById('atualizar').onclick = consultar;
+const f = document.getElementById('form');
+if (f) {
+  f.addEventListener('submit', ev => { ev.preventDefault(); acao('{% url "api_ssh_alterar" %}', new FormData(f)); });
+  document.getElementById('restaurar').onclick = () => acao('{% url "api_ssh_restaurar" %}', new FormData());
+}
+consultar();
+</script>
+{% endblock %}

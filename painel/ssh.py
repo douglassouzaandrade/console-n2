@@ -1,0 +1,67 @@
+import base64
+import hashlib
+import os
+import re
+
+import paramiko
+
+HOST = os.environ.get("SSH_HOST", "192.168.100.10")
+USUARIO = os.environ.get("SSH_USER", "consoleops")
+CHAVE = os.environ.get("SSH_KEY", "")
+IMPRESSAO = os.environ.get("SSH_HOSTKEY_SHA256", "")
+NOME_OK = re.compile(r"^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
+
+
+class IdentidadeInvalida(Exception):
+    pass
+
+
+def _conectar():
+    t = paramiko.Transport((HOST, 22))
+    t.banner_timeout = 10
+    t.start_client(timeout=10)
+    k = t.get_remote_server_key()
+    visto = base64.b64encode(hashlib.sha256(k.asbytes()).digest()).decode().rstrip("=")
+    if not IMPRESSAO or visto != IMPRESSAO:
+        t.close()
+        raise IdentidadeInvalida("Impressao digital do servidor nao confere")
+    pkey = paramiko.Ed25519Key.from_private_key_file(CHAVE)
+    t.auth_publickey(USUARIO, pkey)
+    return t
+
+
+def _exec(t, comando):
+    canal = t.open_session(timeout=10)
+    canal.settimeout(10)
+    canal.exec_command(comando)
+    saida = canal.makefile("r").read().decode("utf-8", errors="replace").strip()
+    erro = canal.makefile_stderr("r").read().decode("utf-8", errors="replace").strip()
+    codigo = canal.recv_exit_status()
+    canal.close()
+    return codigo, saida, erro
+
+
+def informacoes():
+    t = _conectar()
+    try:
+        _, user, _ = _exec(t, "whoami")
+        _, nome, _ = _exec(t, "hostnamectl --static")
+        _, ips, _ = _exec(t, "ip -br addr")
+        return {"usuario": user, "hostname": nome, "ips": ips,
+                "impressao": "SHA256:" + IMPRESSAO}
+    finally:
+        t.close()
+
+
+def alterar_hostname(novo):
+    if not NOME_OK.match(novo or ""):
+        raise ValueError("Nome invalido")
+    t = _conectar()
+    try:
+        _, anterior, _ = _exec(t, "hostnamectl --static")
+        codigo, _, erro = _exec(t, f"sudo -n /usr/local/sbin/console-hostname {novo}")
+        _, atual, _ = _exec(t, "hostnamectl --static")
+        return {"anterior": anterior, "atual": atual, "codigo": codigo,
+                "ok": codigo == 0 and atual == novo}
+    finally:
+        t.close()
