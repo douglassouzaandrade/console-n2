@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head><meta charset="utf-8"><title>Entrar</title></head>
+<body style="font-family:system-ui;max-width:320px;margin:4rem auto">
+  <h1>Console de serviços</h1>
+  {% if form.errors %}<p role="alert">Usuário ou senha inválidos.</p>{% endif %}
+  {% if request.GET.next %}<p>Faça login para continuar.</p>{% endif %}
+  <form method="post">{% csrf_token %}
+    <label>Usuário<br>{{ form.username }}</label><br><br>
+    <label>Senha<br>{{ form.password }}</label><br><br>
+    <button type="submit">Entrar</button>
+  </form>
+</body></html>
