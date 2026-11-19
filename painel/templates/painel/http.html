@@ -1,0 +1,43 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>HTTP · Apache</h1>
+<p>Serviço: Apache (porta 80), site existente e arquivos publicados.</p>
+<p>
+  <a href="http://site.empresa.test/" target="_blank">Abrir site existente</a> |
+  <a href="http://site.empresa.test/arquivos/" target="_blank">Arquivos publicados</a>
+</p>
+<button id="testar">Testar agora</button>
+<div id="aviso" role="alert" style="color:#a00;margin:.5rem 0"></div>
+<table border="1" cellpadding="6" style="border-collapse:collapse;margin-top:1rem">
+  <tr><th>URL testada</th><td id="url">–</td></tr>
+  <tr><th>Ponto de medição</th><td id="ponto">–</td></tr>
+  <tr><th>Código HTTP</th><td id="codigo">–</td></tr>
+  <tr><th>Resultado</th><td id="resultado">–</td></tr>
+  <tr><th>Duração</th><td id="duracao">–</td></tr>
+  <tr><th>Instante</th><td id="instante">–</td></tr>
+</table>
+<script>
+async function testar() {
+  const aviso = document.getElementById('aviso');
+  aviso.textContent = '';
+  document.getElementById('resultado').textContent = 'Em andamento…';
+  try {
+    const r = await fetch('{% url "api_http" %}', {signal: AbortSignal.timeout(8000)});
+    if (r.status === 403 || r.redirected) throw new Error('Sessão expirada ou sem permissão');
+    const d = await r.json();
+    document.getElementById('url').textContent = d.url;
+    document.getElementById('ponto').textContent = d.ponto_medicao;
+    document.getElementById('codigo').textContent = d.codigo ?? '–';
+    document.getElementById('resultado').textContent =
+      d.ok ? '✔ Sucesso' : '✖ Falha' + (d.erro ? ' (' + d.erro + ')' : '');
+    document.getElementById('duracao').textContent = d.duracao_ms + ' ms';
+    document.getElementById('instante').textContent = d.instante;
+  } catch (e) {
+    document.getElementById('resultado').textContent = '? Desconhecido';
+    aviso.textContent = 'Falha ao consultar o servidor: ' + e.message;
+  }
+}
+document.getElementById('testar').addEventListener('click', testar);
+testar();
+</script>
+{% endblock %}
