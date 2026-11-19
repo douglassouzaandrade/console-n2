@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'painel',
 ]
 
 MIDDLEWARE = [
@@ -125,3 +126,13 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "visao_geral"
+LOGOUT_REDIRECT_URL = "login"
+SESSION_COOKIE_AGE = 1800
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "visao_geral"
+LOGOUT_REDIRECT_URL = "login"
+SESSION_COOKIE_AGE = 1800

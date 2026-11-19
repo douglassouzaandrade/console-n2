@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Console de serviços</title>
+  <style>
+    body{font-family:system-ui,sans-serif;margin:0;display:flex;min-height:100vh}
+    nav{background:#14352a;color:#fff;width:200px;padding:1rem}
+    nav a{display:block;color:#cfe;padding:.4rem 0;text-decoration:none}
+    main{flex:1;padding:1.5rem}
+    header{display:flex;justify-content:space-between;border-bottom:1px solid #ddd;padding-bottom:.5rem}
+    @media(max-width:600px){body{flex-direction:column}nav{width:auto}}
+  </style>
+</head>
+<body>
+  <nav>
+    <strong>Console N2</strong>
+    <a href="{% url 'visao_geral' %}">Visão geral</a>
+    <a href="#">Serviços</a><a href="#">Arquivos</a><a href="#">E-mail</a>
+    <a href="#">SSH</a><a href="#">Logs técnicos</a>
+  </nav>
+  <main>
+    <header>
+      <span>Servidor: Debian · 192.168.100.10</span>
+      <span>{{ user.username }} ({{ perfil }})
+        <form method="post" action="{% url 'logout' %}" style="display:inline">
+          {% csrf_token %}<button>Sair</button>
+        </form>
+      </span>
+    </header>
+    {% block conteudo %}{% endblock %}
+  </main>
+</body>
+</html>
