@@ -13,5 +13,9 @@ urlpatterns = [
     path("api/arquivos/", views.api_arquivos, name="api_arquivos"),
     path("api/enviar/", views.api_enviar, name="api_enviar"),
     path("baixar/<str:nome>/", views.baixar_arquivo, name="baixar_arquivo"),
+    path("email/", views.pagina_email, name="pagina_email"),
+    path("api/email/listar/", views.api_email_listar, name="api_email_listar"),
+    path("api/email/ler/", views.api_email_ler, name="api_email_ler"),
+    path("api/email/enviar/", views.api_email_enviar, name="api_email_enviar"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

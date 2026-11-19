@@ -90,3 +90,66 @@ def baixar_arquivo(request, nome):
     resp = HttpResponse(dados, content_type="application/octet-stream")
     resp["Content-Disposition"] = f'attachment; filename="{nome}"'
     return resp
+
+import re as _re
+from . import correio
+
+_EMAIL_DEST = _re.compile(r"^(aluno|suporte)@empresa\.test$")
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def pagina_email(request):
+    return render(request, "painel/email.html",
+                  {"perfil": perfil_do_usuario(request.user),
+                   "contas": list(correio.CONTAS)})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_email_listar(request):
+    conta = request.GET.get("conta", "")
+    pasta = request.GET.get("pasta", "INBOX")
+    if not correio.conta_valida(conta) or pasta not in ("INBOX", "ENVIADOS"):
+        return JsonResponse({"ok": False, "erro": "Parametros invalidos"}, status=400)
+    try:
+        dados = correio.listar(conta, pasta)
+        return JsonResponse({"ok": True, **dados})
+    except Exception:
+        return JsonResponse({"ok": False, "erro": "Falha ao consultar o IMAP"})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_email_ler(request):
+    conta = request.GET.get("conta", "")
+    pasta = request.GET.get("pasta", "INBOX")
+    uid = request.GET.get("uid", "")
+    if (not correio.conta_valida(conta) or pasta not in ("INBOX", "ENVIADOS")
+            or not uid.isdigit()):
+        return JsonResponse({"ok": False, "erro": "Parametros invalidos"}, status=400)
+    try:
+        m = correio.ler(conta, uid, pasta)
+        if m is None:
+            return JsonResponse({"ok": False, "erro": "Mensagem nao encontrada"})
+        return JsonResponse({"ok": True, **m})
+    except Exception:
+        return JsonResponse({"ok": False, "erro": "Falha ao consultar o IMAP"})
+
+
+@requer_perfil("administrador", "operador")
+@require_POST
+def api_email_enviar(request):
+    conta = request.POST.get("conta", "")
+    destino = request.POST.get("destino", "").strip()
+    assunto = request.POST.get("assunto", "").strip()
+    corpo = request.POST.get("corpo", "")
+    if not correio.conta_valida(conta):
+        return JsonResponse({"ok": False, "erro": "Conta nao autorizada"}, status=400)
+    if not _EMAIL_DEST.match(destino):
+        return JsonResponse({"ok": False, "erro":
+            "Destinatario invalido: use aluno@empresa.test ou suporte@empresa.test"},
+            status=400)
+    if not assunto or len(assunto) > 120 or "\n" in assunto or "\r" in assunto:
+        return JsonResponse({"ok": False, "erro": "Assunto invalido"}, status=400)
+    if len(corpo) > 5000:
+        return JsonResponse({"ok": False, "erro": "Mensagem acima de 5000 caracteres"},
+                            status=400)
+    return JsonResponse({"ok": True, **correio.enviar(conta, destino, assunto, corpo)})

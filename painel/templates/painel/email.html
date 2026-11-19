@@ -1,0 +1,120 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>E-mail · SMTP e IMAP</h1>
+<p>SMTP mail.empresa.test:25 · IMAP mail.empresa.test:143 (laboratório, sem TLS).</p>
+
+<label for="conta">Conta de teste</label>
+<select id="conta">{% for c in contas %}<option value="{{ c }}">{{ c }}@empresa.test</option>{% endfor %}</select>
+<button id="inbox">Recebidas</button>
+<button id="enviados">Enviados</button>
+
+<div id="aviso" role="alert" style="color:#a00;margin:.5rem 0"></div>
+<table border="1" cellpadding="6" style="border-collapse:collapse;margin:.5rem 0">
+  <thead><tr><th>De</th><th>Para</th><th>Assunto</th><th>Data</th><th></th></tr></thead>
+  <tbody id="lista"></tbody>
+</table>
+
+<div id="leitura" style="border:1px solid #ccc;padding:.8rem;display:none">
+  <b id="l_assunto"></b><br>
+  <small id="l_meta"></small>
+  <pre id="l_corpo" style="white-space:pre-wrap"></pre>
+  <button id="responder">Responder</button>
+</div>
+
+{% if perfil != "leitor" %}
+<h2>Nova mensagem</h2>
+<form id="form">
+  {% csrf_token %}
+  <label for="destino">Para</label><br>
+  <input id="destino" name="destino" type="email" placeholder="suporte@empresa.test" required size="35"><br>
+  <label for="assunto">Assunto</label><br>
+  <input id="assunto" name="assunto" maxlength="120" required size="35"><br>
+  <label for="corpo">Mensagem</label><br>
+  <textarea id="corpo" name="corpo" rows="5" cols="50" maxlength="5000" required></textarea><br>
+  <button type="submit">Enviar</button>
+  <div id="resultado" role="status" style="margin-top:.5rem"></div>
+</form>
+{% else %}
+<p><em>Perfil leitor: apenas consulta.</em></p>
+{% endif %}
+
+<script>
+let pastaAtual = 'INBOX', ultima = null;
+const conta = () => document.getElementById('conta').value;
+
+async function listar(pasta) {
+  pastaAtual = pasta;
+  const aviso = document.getElementById('aviso'); aviso.textContent = '';
+  document.getElementById('leitura').style.display = 'none';
+  try {
+    const r = await fetch('{% url "api_email_listar" %}?conta=' + conta() + '&pasta=' + pasta,
+                          {signal: AbortSignal.timeout(15000)});
+    if (r.status === 403 || r.redirected) throw new Error('Sessão expirada ou sem permissão');
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    const tb = document.getElementById('lista'); tb.innerHTML = '';
+    if (!d.mensagens.length) {
+      const tr = document.createElement('tr'), td = document.createElement('td');
+      td.colSpan = 5; td.textContent = 'Nenhuma mensagem na pasta ' + d.pasta;
+      tr.appendChild(td); tb.appendChild(tr); return;
+    }
+    d.mensagens.forEach(m => {
+      const tr = document.createElement('tr');
+      [m.de, m.para, m.assunto, m.data].forEach(v => {
+        const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+      });
+      const td = document.createElement('td'), b = document.createElement('button');
+      b.textContent = 'Abrir'; b.onclick = () => abrir(m.uid);
+      td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+    });
+  } catch (e) { aviso.textContent = 'Falha ao consultar o IMAP: ' + e.message; }
+}
+
+async function abrir(uid) {
+  try {
+    const r = await fetch('{% url "api_email_ler" %}?conta=' + conta() + '&pasta=' + pastaAtual + '&uid=' + uid);
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    ultima = d;
+    document.getElementById('l_assunto').textContent = d.assunto;
+    document.getElementById('l_meta').textContent = 'De: ' + d.de + ' · Para: ' + d.para + ' · ' + d.data;
+    document.getElementById('l_corpo').textContent = d.corpo;
+    document.getElementById('leitura').style.display = 'block';
+  } catch (e) { document.getElementById('aviso').textContent = 'Falha ao abrir: ' + e.message; }
+}
+
+document.getElementById('inbox').onclick = () => listar('INBOX');
+document.getElementById('enviados').onclick = () => listar('ENVIADOS');
+document.getElementById('conta').onchange = () => listar(pastaAtual);
+
+const rb = document.getElementById('responder');
+if (rb) rb.onclick = () => {
+  const f = document.getElementById('form'); if (!f || !ultima) return;
+  const m = ultima.de.match(/[\w.-]+@[\w.-]+/);
+  document.getElementById('destino').value = m ? m[0] : '';
+  document.getElementById('assunto').value = 'Re: ' + ultima.assunto.replace(/^Re: /, '');
+  document.getElementById('corpo').focus();
+};
+
+const form = document.getElementById('form');
+if (form) form.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const res = document.getElementById('resultado');
+  res.textContent = 'Em andamento… enviando por SMTP';
+  const dados = new FormData(form); dados.append('conta', conta());
+  try {
+    const r = await fetch('{% url "api_email_enviar" %}', {method: 'POST', body: dados,
+                          signal: AbortSignal.timeout(30000)});
+    if (r.status === 403) throw new Error('Sem permissão para enviar');
+    const d = await r.json();
+    if (!d.ok) { res.textContent = '✖ ' + d.erro; return; }
+    if (!d.smtp_ok) { res.textContent = '✖ Falha no envio SMTP: a mensagem NÃO foi aceita.'; return; }
+    res.textContent = d.copia_ok
+      ? '✔ Aceita pelo SMTP e cópia salva em Enviados (' + d.pasta_enviados + ').'
+      : '⚠ Aceita pelo SMTP, mas a cópia em Enviados falhou. Não reenvie: a mensagem já foi aceita.';
+    form.reset();
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+});
+listar('INBOX');
+</script>
+{% endblock %}
