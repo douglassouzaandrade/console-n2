@@ -136,3 +136,12 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "visao_geral"
 LOGOUT_REDIRECT_URL = "login"
 SESSION_COOKIE_AGE = 1800
+
+# Le .env simples (chave=valor), sem dependencias extras
+import os as _os
+_env = BASE_DIR / ".env"
+if _env.exists():
+    for _l in _env.read_text().splitlines():
+        if "=" in _l and not _l.startswith("#"):
+            _k, _v = _l.split("=", 1)
+            _os.environ.setdefault(_k.strip(), _v.strip())
