@@ -1,0 +1,79 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>Arquivos · FTP</h1>
+<p>Envio via vsftpd (192.168.100.10:21). Publicação automática em
+<a href="http://site.empresa.test/arquivos/" target="_blank">/arquivos/</a>.</p>
+
+{% if perfil != "leitor" %}
+<form id="form" enctype="multipart/form-data">
+  {% csrf_token %}
+  <label for="arquivo">Arquivo (pdf, txt, png, jpg; máx. 5 MB)</label><br>
+  <input type="file" id="arquivo" name="arquivo" required>
+  <button type="submit">Enviar por FTP</button>
+  <div id="erro" role="alert" style="color:#a00"></div>
+</form>
+{% else %}
+<p><em>Perfil leitor: apenas consulta e download.</em></p>
+{% endif %}
+
+<div id="resultado" style="margin:1rem 0"></div>
+
+<h2>Arquivos no servidor <button id="atualizar">Atualizar</button></h2>
+<div id="aviso" role="alert" style="color:#a00"></div>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+  <thead><tr><th>Nome</th><th>Tamanho (bytes)</th><th>Ações</th></tr></thead>
+  <tbody id="lista"></tbody>
+</table>
+
+<script>
+async function listar() {
+  const aviso = document.getElementById('aviso'); aviso.textContent = '';
+  try {
+    const r = await fetch('{% url "api_arquivos" %}', {signal: AbortSignal.timeout(15000)});
+    if (r.status === 403 || r.redirected) throw new Error('Sessão expirada ou sem permissão');
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    const tb = document.getElementById('lista'); tb.innerHTML = '';
+    d.arquivos.forEach(a => {
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td'); td1.textContent = a.nome;
+      const td2 = document.createElement('td'); td2.textContent = a.tamanho;
+      const td3 = document.createElement('td');
+      const dl = document.createElement('a');
+      dl.href = '/baixar/' + encodeURIComponent(a.nome) + '/'; dl.textContent = 'Baixar';
+      const pub = document.createElement('a');
+      pub.href = 'http://site.empresa.test/arquivos/' + encodeURIComponent(a.nome);
+      pub.target = '_blank'; pub.textContent = 'Ver no site';
+      td3.append(dl, ' | ', pub);
+      tr.append(td1, td2, td3); tb.appendChild(tr);
+    });
+  } catch (e) { aviso.textContent = 'Falha ao listar: ' + e.message; }
+}
+document.getElementById('atualizar').addEventListener('click', listar);
+
+const form = document.getElementById('form');
+if (form) form.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const erro = document.getElementById('erro'); erro.textContent = '';
+  const res = document.getElementById('resultado');
+  res.textContent = 'Em andamento… transferindo por FTP';
+  try {
+    const r = await fetch('{% url "api_enviar" %}', {
+      method: 'POST', body: new FormData(form), signal: AbortSignal.timeout(60000)});
+    if (r.status === 403) throw new Error('Sem permissão para enviar');
+    const d = await r.json();
+    if (!d.ok) { res.textContent = '✖ Falha'; erro.textContent = d.erro; return; }
+    res.innerHTML = '';
+    const linhas = [
+      '✔ Concluída: ' + d.nome + ' (' + d.tamanho + ' bytes) em ' + d.duracao_ms + ' ms',
+      'SHA-256 enviado:    ' + d.sha256_enviado,
+      'SHA-256 recuperado: ' + d.sha256_recuperado,
+      'Integridade: ' + (d.integro ? '✔ idêntico' : '✖ DIFERENTE'),
+      'Publicado em: ' + d.url_http];
+    linhas.forEach(t => { const p = document.createElement('div'); p.textContent = t; res.appendChild(p); });
+    listar();
+  } catch (e) { res.textContent = '✖ Falha'; erro.textContent = e.message; }
+});
+listar();
+</script>
+{% endblock %}
