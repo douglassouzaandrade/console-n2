@@ -1,5 +1,75 @@
 {% extends "painel/base.html" %}
+{% load static %}
 {% block conteudo %}
 <h1>Visão geral do servidor</h1>
-<p>Console em construção. Próximas fases: métricas, FTP, e-mail, SSH e logs.</p>
+<p id="status">Consultando…</p>
+<div id="aviso" role="alert" style="color:#a00"></div>
+
+<section style="display:flex;gap:1rem;flex-wrap:wrap">
+  <div class="card">CPU<br><b id="cpu">–</b></div>
+  <div class="card">Memória<br><b id="mem">–</b></div>
+  <div class="card">Disco (/)<br><b id="disco">–</b></div>
+  <div class="card">Uptime<br><b id="uptime">–</b></div>
+</section>
+
+<h2>CPU e memória (%)</h2>
+<div style="max-width:700px"><canvas id="grafico"></canvas></div>
+
+<h2>Serviços</h2>
+<table border="1" cellpadding="6" style="border-collapse:collapse">
+  <thead><tr><th>Serviço</th><th>Protocolo</th><th>Porta</th><th>Estado</th></tr></thead>
+  <tbody id="servicos"></tbody>
+</table>
+
+<style>.card{border:1px solid #ccc;border-radius:8px;padding:.8rem 1.2rem;min-width:130px}</style>
+<script src="{% static 'painel/chart.umd.js' %}"></script>
+<script>
+const INTERVALO_MS = 5000;
+let ultimaOk = null;
+const grafico = new Chart(document.getElementById('grafico'), {
+  type: 'line',
+  data: {labels: [], datasets: [
+    {label: 'CPU (%)', data: [], borderColor: '#2563eb', tension: .3},
+    {label: 'Memória (%)', data: [], borderColor: '#16a34a', tension: .3}]},
+  options: {animation: false, scales: {y: {min: 0, max: 100}}}
+});
+const ICONES = {ativo: '● Ativo', inativo: '○ Inativo', falha: '✖ Falha', desconhecido: '? Desconhecido'};
+
+async function atualizar() {
+  try {
+    const r = await fetch('{% url "api_metricas" %}', {signal: AbortSignal.timeout(4000)});
+    if (r.status === 403 || r.redirected) throw new Error('Sessão expirada ou sem permissão');
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    ultimaOk = Date.now();
+    document.getElementById('cpu').textContent = d.cpu_percent.toFixed(0) + ' %';
+    document.getElementById('mem').textContent = d.mem_usada_mb + ' / ' + d.mem_total_mb + ' MB';
+    document.getElementById('disco').textContent = d.disco_usado_gb + ' / ' + d.disco_total_gb + ' GB';
+    document.getElementById('uptime').textContent = d.uptime_h + ' h';
+    document.getElementById('status').textContent =
+      d.servidor + ' · última atualização: ' + d.instante;
+    document.getElementById('aviso').textContent = '';
+    const tb = document.getElementById('servicos');
+    tb.innerHTML = '';
+    d.servicos.forEach(s => {
+      const tr = document.createElement('tr');
+      [s.nome, s.protocolo, s.porta, ICONES[s.estado]].forEach(v => {
+        const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    grafico.data.labels = d.historico.map(h => h.t);
+    grafico.data.datasets[0].data = d.historico.map(h => h.cpu);
+    grafico.data.datasets[1].data = d.historico.map(h => h.mem);
+    grafico.update();
+  } catch (e) {
+    const seg = ultimaOk ? Math.round((Date.now() - ultimaOk) / 1000) : null;
+    document.getElementById('aviso').textContent =
+      'Falha ao consultar o servidor (' + e.message + '). Estado desconhecido.' +
+      (seg !== null ? ' Dados desatualizados há ' + seg + ' s.' : '');
+  }
+}
+atualizar();
+setInterval(atualizar, INTERVALO_MS);
+</script>
 {% endblock %}
