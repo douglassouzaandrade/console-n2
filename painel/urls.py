@@ -21,5 +21,7 @@ urlpatterns = [
     path("api/ssh/info/", views.api_ssh_info, name="api_ssh_info"),
     path("api/ssh/alterar/", views.api_ssh_alterar, name="api_ssh_alterar"),
     path("api/ssh/restaurar/", views.api_ssh_restaurar, name="api_ssh_restaurar"),
+    path("logs/", views.pagina_logs, name="pagina_logs"),
+    path("api/logs/", views.api_logs, name="api_logs"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]
