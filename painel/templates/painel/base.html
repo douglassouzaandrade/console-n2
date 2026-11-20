@@ -11,6 +11,10 @@
     main{flex:1;padding:1.5rem}
     header{display:flex;justify-content:space-between;border-bottom:1px solid #ddd;padding-bottom:.5rem}
     @media(max-width:600px){body{flex-direction:column}nav{width:auto}}
+  
+    #toasts{position:fixed;top:1rem;right:1rem;display:flex;flex-direction:column;gap:.5rem;z-index:50;max-width:340px}
+    .toast{padding:.6rem .9rem;border-radius:6px;color:#fff;box-shadow:0 2px 6px #0004;font-size:.9rem}
+    .toast.ok{background:#15803d}.toast.erro{background:#b91c1c}.toast.aviso{background:#a16207}
   </style>
 </head>
 <body>
@@ -31,5 +35,41 @@
     </header>
     {% block conteudo %}{% endblock %}
   </main>
+
+  <div id="toasts" aria-live="polite"></div>
+  <script>
+  function notificar(tipo, msg) {
+    const t = document.createElement('div');
+    t.className = 'toast ' + tipo;
+    t.textContent = (tipo === 'ok' ? '✔ ' : tipo === 'erro' ? '✖ ' : '⚠ ') + msg;
+    document.getElementById('toasts').appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  }
+  const ROTULO = {andamento: 'Em andamento', concluida: 'Concluída', falha: 'Falha'};
+  const vistos = {};
+  let primeira = true, offline = false;
+  async function sondarOperacoes() {
+    try {
+      const r = await fetch('{% url "api_operacoes" %}', {signal: AbortSignal.timeout(4000)});
+      if (r.redirected || r.status === 403) { notificar('aviso', 'Sessão expirada. Entre novamente.'); return; }
+      const d = await r.json();
+      if (offline) { offline = false; notificar('ok', 'Comunicação com o servidor restabelecida'); }
+      d.operacoes.forEach(o => {
+        const antes = vistos[o.id];
+        if (!primeira && antes !== o.estado && o.estado !== 'andamento') {
+          notificar(o.estado === 'concluida' ? 'ok' : 'erro',
+            o.nome + ': ' + ROTULO[o.estado] + (o.detalhe ? ' (' + o.detalhe + ')' : ''));
+        }
+        vistos[o.id] = o.estado;
+      });
+      primeira = false;
+      if (window.renderOperacoes) window.renderOperacoes(d.operacoes);
+    } catch (e) {
+      if (!offline) { offline = true; notificar('erro', 'Perda de comunicação com o servidor'); }
+    }
+  }
+  sondarOperacoes();
+  setInterval(sondarOperacoes, 5000);
+  </script>
 </body>
 </html>

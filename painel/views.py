@@ -1,3 +1,4 @@
+from .operacoes import registrar_operacao, listar as _listar_ops
 from django.shortcuts import render
 from .permissoes import requer_perfil, perfil_do_usuario
 
@@ -30,6 +31,7 @@ def pagina_http(request):
 
 
 @requer_perfil("administrador", "operador", "leitor")
+@registrar_operacao("Teste HTTP")
 def api_http(request):
     return JsonResponse(testar_http())
 
@@ -55,6 +57,7 @@ def api_arquivos(request):
 
 @requer_perfil("administrador", "operador")
 @require_POST
+@registrar_operacao("FTP: envio de arquivo")
 def api_enviar(request):
     arq = request.FILES.get("arquivo")
     if not arq:
@@ -80,6 +83,7 @@ def api_enviar(request):
 
 
 @requer_perfil("administrador", "operador", "leitor")
+@registrar_operacao("FTP: download")
 def baixar_arquivo(request, nome):
     if not ftpmod.nome_valido(nome):
         return HttpResponseBadRequest("Nome invalido")
@@ -136,6 +140,7 @@ def api_email_ler(request):
 
 @requer_perfil("administrador", "operador")
 @require_POST
+@registrar_operacao("E-mail: envio")
 def api_email_enviar(request):
     conta = request.POST.get("conta", "")
     destino = request.POST.get("destino", "").strip()
@@ -194,6 +199,7 @@ def api_ssh_info(request):
 
 @requer_perfil("administrador")
 @require_POST
+@registrar_operacao("SSH: alterar hostname")
 def api_ssh_alterar(request):
     novo = request.POST.get("nome", "").strip()
     if not sshmod.NOME_OK.match(novo):
@@ -216,6 +222,7 @@ def api_ssh_alterar(request):
 
 @requer_perfil("administrador")
 @require_POST
+@registrar_operacao("SSH: restaurar hostname")
 def api_ssh_restaurar(request):
     original = _original_hostname()
     if not original:
@@ -240,6 +247,7 @@ def pagina_logs(request):
 
 
 @requer_perfil("administrador", "operador", "leitor")
+@registrar_operacao("Logs: consulta")
 def api_logs(request):
     servico = request.GET.get("servico", "")
     linhas = request.GET.get("linhas", "50")
@@ -261,3 +269,10 @@ def api_logs(request):
         import logging
         logging.getLogger(__name__).exception("Falha ao consultar logs")
         return JsonResponse({"ok": False, "erro": "Falha ao consultar os logs"})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_operacoes(request):
+    perfil = perfil_do_usuario(request.user)
+    usuario = None if perfil == "administrador" else request.user.username
+    return JsonResponse({"ok": True, "operacoes": _listar_ops(usuario)})
