@@ -1,40 +1,43 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="pt-br">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Console de serviços</title>
-  <style>
-    body{font-family:system-ui,sans-serif;margin:0;display:flex;min-height:100vh}
-    nav{background:#14352a;color:#fff;width:200px;padding:1rem}
-    nav a{display:block;color:#cfe;padding:.4rem 0;text-decoration:none}
-    main{flex:1;padding:1.5rem}
-    header{display:flex;justify-content:space-between;border-bottom:1px solid #ddd;padding-bottom:.5rem}
-    @media(max-width:600px){body{flex-direction:column}nav{width:auto}}
-  
-    #toasts{position:fixed;top:1rem;right:1rem;display:flex;flex-direction:column;gap:.5rem;z-index:50;max-width:340px}
-    .toast{padding:.6rem .9rem;border-radius:6px;color:#fff;box-shadow:0 2px 6px #0004;font-size:.9rem}
-    .toast.ok{background:#15803d}.toast.erro{background:#b91c1c}.toast.aviso{background:#a16207}
-  </style>
+  <link rel="stylesheet" href="{% static 'painel/estilo.css' %}">
 </head>
 <body>
-  <nav>
-    <strong>Console N2</strong>
-    <a href="{% url 'visao_geral' %}">Visão geral</a>
-    <a href="{% url 'pagina_http' %}">HTTP</a><a href="{% url 'pagina_arquivos' %}">Arquivos</a><a href="{% url 'pagina_email' %}">E-mail</a>
-    <a href="{% url 'pagina_ssh' %}">SSH</a><a href="{% url 'pagina_logs' %}">Logs técnicos</a>
+  <nav class="menu" aria-label="Menu principal">
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 34 34" role="img" aria-label="Logo do IF">
+        <rect x="0" y="0" width="10" height="10" fill="#d4202c"/><rect x="12" y="0" width="10" height="10" fill="#2e9b3e"/>
+        <rect x="24" y="0" width="10" height="10" fill="#2e9b3e"/><rect x="0" y="12" width="10" height="10" fill="#2e9b3e"/>
+        <rect x="12" y="12" width="10" height="10" fill="#2e9b3e"/><rect x="0" y="24" width="10" height="10" fill="#2e9b3e"/>
+      </svg>
+      <span>INSTITUTO FEDERAL<small>Ceará</small></span>
+    </div>
+    {% with u=request.resolver_match.url_name %}
+    <a href="{% url 'visao_geral' %}" class="{% if u == 'visao_geral' %}ativo{% endif %}"><i>⌂</i>Visão geral</a>
+    <a href="{% url 'pagina_http' %}" class="{% if u == 'pagina_http' %}ativo{% endif %}"><i>◎</i>HTTP</a>
+    <a href="{% url 'pagina_arquivos' %}" class="{% if u == 'pagina_arquivos' %}ativo{% endif %}"><i>▤</i>Arquivos</a>
+    <a href="{% url 'pagina_email' %}" class="{% if u == 'pagina_email' %}ativo{% endif %}"><i>✉</i>E-mail</a>
+    <a href="{% url 'pagina_ssh' %}" class="{% if u == 'pagina_ssh' %}ativo{% endif %}"><i>⌘</i>Acesso SSH</a>
+    <a href="{% url 'pagina_logs' %}" class="{% if u == 'pagina_logs' %}ativo{% endif %}"><i>▥</i>Logs técnicos</a>
+    {% endwith %}
+    <hr>
+    <span class="futuro">Auditoria · Parte 2</span>
+    <span class="futuro">Novos serviços · Parte 2</span>
   </nav>
-  <main>
-    <header>
-      <span>Servidor: Debian · 192.168.100.10</span>
+  <div class="conteudo">
+    <div class="topo">
+      <span class="tit">Console integrado de serviços <small>N2 · Parte 1</small></span>
+      <span class="badge">Debian · 192.168.100.10</span>
       <span>{{ user.username }} ({{ perfil }})
-        <form method="post" action="{% url 'logout' %}" style="display:inline">
-          {% csrf_token %}<button>Sair</button>
-        </form>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="sec">Sair</button></form>
       </span>
-    </header>
-    {% block conteudo %}{% endblock %}
-  </main>
+    </div>
+    <main>{% block conteudo %}{% endblock %}</main>
+  </div>
 
   <div id="toasts" aria-live="polite"></div>
   <script>
@@ -70,6 +73,41 @@
   }
   sondarOperacoes();
   setInterval(sondarOperacoes, 5000);
+
+  // Cores por significado: verde = sucesso/ativo, vermelho = falha, ambar = atencao, azul = em andamento
+  (function () {
+    const comeca = (t, ps) => ps.some(p => t.startsWith(p));
+    function aplicar() {
+      document.querySelectorAll('div#resultado,#aviso,#erro,#status').forEach(el => {
+        const t = el.textContent.trim();
+        el.classList.remove('msg', 'ok', 'erro', 'av', 'info');
+        if (!t) return;
+        let c = null;
+        if (el.id === 'aviso' || el.id === 'erro' || comeca(t, ['✖'])) c = 'erro';
+        else if (comeca(t, ['✔', '●'])) c = 'ok';
+        else if (comeca(t, ['⚠'])) c = 'av';
+        else if (comeca(t, ['Em andamento', '…', 'Consultando'])) c = 'info';
+        if (c) el.classList.add('msg', c);
+      });
+      document.querySelectorAll('main td').forEach(td => {
+        if (td.children.length) return;
+        const t = td.textContent.trim();
+        td.classList.remove('ok', 'fa', 'av');
+        if (comeca(t, ['●', '✔'])) td.classList.add('ok');
+        else if (comeca(t, ['✖'])) td.classList.add('fa');
+        else if (comeca(t, ['?', '○', '⚠'])) td.classList.add('av');
+      });
+    }
+    new MutationObserver(aplicar).observe(document.body, {childList: true, subtree: true, characterData: true});
+    aplicar();
+  })();
+  </script>
+  <script>
+  document.querySelectorAll('main table').forEach(t => {
+    if (t.parentElement.classList.contains('tabela')) return;
+    const w = document.createElement('div'); w.className = 'tabela';
+    t.parentNode.insertBefore(w, t); w.appendChild(t);
+  });
   </script>
 </body>
 </html>
