@@ -5,7 +5,7 @@ do laboratório da N1.
 
 ## Ambiente
 - Debian 13 (servidor, 192.168.100.10) e Lubuntu (cliente, 192.168.100.20), rede interna `lab`.
-- Python 3.13, Django 6.1.3, psutil, paramiko (versões exatas: `requirements.txt`).
+- Python 3.13.5, Django 6.1.3, paramiko 5.1.0, psutil 7.2.2 (lista completa em `requirements.txt`).
 - Sem CDN: Chart.js em `painel/static/painel/`.
 
 ## Arquitetura
