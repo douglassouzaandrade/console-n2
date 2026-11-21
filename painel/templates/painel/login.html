@@ -1,12 +1,29 @@
-<!DOCTYPE html>
-<html lang="pt-br"><head><meta charset="utf-8"><title>Entrar</title></head>
-<body style="font-family:system-ui;max-width:320px;margin:4rem auto">
-  <h1>Console de serviços</h1>
-  {% if form.errors %}<p role="alert">Usuário ou senha inválidos.</p>{% endif %}
-  {% if request.GET.next %}<p>Faça login para continuar.</p>{% endif %}
-  <form method="post">{% csrf_token %}
-    <label>Usuário<br>{{ form.username }}</label><br><br>
-    <label>Senha<br>{{ form.password }}</label><br><br>
-    <button type="submit">Entrar</button>
-  </form>
-</body></html>
+{% load static %}<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Console de serviços</title>
+  <link rel="stylesheet" href="{% static 'painel/estilo.css' %}">
+</head>
+<body class="login-pag">
+  <div class="login-caixa">
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 34 34" role="img" aria-label="Logo do IF">
+        <rect x="0" y="0" width="10" height="10" fill="#d4202c"/><rect x="12" y="0" width="10" height="10" fill="#2e9b3e"/>
+        <rect x="24" y="0" width="10" height="10" fill="#2e9b3e"/><rect x="0" y="12" width="10" height="10" fill="#2e9b3e"/>
+        <rect x="12" y="12" width="10" height="10" fill="#2e9b3e"/><rect x="0" y="24" width="10" height="10" fill="#2e9b3e"/>
+      </svg>
+      <span>INSTITUTO FEDERAL<small>Ceará</small></span>
+    </div>
+    <h1 style="font-size:21px">Console de serviços</h1>
+    {% if form.errors %}<div class="msg erro" role="alert">✖ Usuário ou senha inválidos. Confira os dados e tente de novo.</div>{% endif %}
+    {% if request.GET.next %}<div class="msg av" role="alert">⚠ Faça login para continuar.</div>{% endif %}
+    <form method="post">{% csrf_token %}
+      <label for="id_username">Usuário</label>{{ form.username }}
+      <label for="id_password">Senha</label>{{ form.password }}
+      <button type="submit">Entrar</button>
+    </form>
+  </div>
+</body>
+</html>
