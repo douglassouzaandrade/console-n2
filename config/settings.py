@@ -145,3 +145,17 @@ if _env.exists():
         if "=" in _l and not _l.startswith("#"):
             _k, _v = _l.split("=", 1)
             _os.environ.setdefault(_k.strip(), _v.strip())
+
+# --- Seguranca de acesso (HTTPS via nginx) ---
+MIDDLEWARE.insert(0, "painel.middleware.IpDoProxy")
+MIDDLEWARE.insert(MIDDLEWARE.index("django.contrib.auth.middleware.AuthenticationMiddleware") + 1,
+                  "painel.middleware.ExpiracaoSessao")
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+CSRF_TRUSTED_ORIGINS = ["https://192.168.100.10:8443", "https://console.empresa.test:8443"]
+SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 8 * 3600
+CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = "Lax"
