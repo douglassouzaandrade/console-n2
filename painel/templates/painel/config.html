@@ -1,0 +1,124 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>Configurações dos serviços</h1>
+<p>Servidor selecionado: <b>Debian · 192.168.100.10</b></p>
+<p>Cada alteração guarda a versão anterior, é validada e pode ser restaurada. Só valores dentro da faixa são aceitos.</p>
+<div id="resultado" role="status"></div>
+<form id="tk" style="display:none">{% csrf_token %}</form>
+<table>
+  <thead><tr><th>Serviço</th><th>Parâmetro</th><th>Valor atual</th><th>Faixa</th><th>Novo valor</th></tr></thead>
+  <tbody id="lista"><tr><td colspan="5">Carregando…</td></tr></tbody>
+</table>
+<h2>Versões anteriores</h2>
+<table>
+  <thead><tr><th>Serviço</th><th>Quando</th><th>Usuário</th><th>Alteração</th><th>Ação</th></tr></thead>
+  <tbody id="hist"><tr><td colspan="5">Nenhuma alteração registrada.</td></tr></tbody>
+</table>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 id="dlg_t"></h2>
+    <p>Servidor: <b>Debian · 192.168.100.10</b></p>
+    <p>Serviço: <b id="dlg_s"></b></p>
+    <p id="dlg_c"></p>
+    <button value="cancel" class="sec">Cancelar</button>
+    <button value="ok">Confirmar</button>
+  </form>
+</dialog>
+
+<script>
+const PODE = {{ pode|yesno:"true,false" }};
+const CONSEQ = {
+  vsftpd: 'O vsftpd será reiniciado: transferências em andamento serão interrompidas.',
+  postfix: 'O Postfix recarregará a configuração sem derrubar o serviço.',
+  dovecot: 'O Dovecot recarregará a configuração sem derrubar o serviço.'};
+const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
+const dlg = document.getElementById('dlg');
+const res = document.getElementById('resultado');
+let ocupado = false;
+
+function perguntar(titulo, servico, texto, fn) {
+  document.getElementById('dlg_t').textContent = titulo;
+  document.getElementById('dlg_s').textContent = servico;
+  document.getElementById('dlg_c').textContent = 'Consequência: ' + texto;
+  dlg.returnValue = '';
+  dlg.onclose = () => { if (dlg.returnValue === 'ok') fn(); };
+  dlg.showModal();
+}
+
+async function enviar(url, campos, rotulo) {
+  if (ocupado) return;
+  ocupado = true;
+  res.textContent = 'Em andamento… ' + rotulo;
+  try {
+    const f = new FormData();
+    Object.entries(campos).forEach(([k, v]) => f.append(k, v));
+    const r = await fetch(url, {method: 'POST', body: f, headers: {'X-CSRFToken': csrf()},
+                                signal: AbortSignal.timeout(40000)});
+    if (r.status === 403) throw new Error('Sem permissão');
+    const d = await r.json();
+    res.textContent = d.ok ? '✔ Concluído e confirmado: ' + d.anterior + ' → ' + d.atual
+                           : '✖ ' + (d.erro || 'Falha');
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+  finally { ocupado = false; carregar(); }
+}
+
+function celula(tr, v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); return td; }
+
+async function carregar() {
+  try {
+    const r = await fetch('{% url "api_config_info" %}', {signal: AbortSignal.timeout(20000)});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    const tb = document.getElementById('lista'); tb.innerHTML = '';
+    const th = document.getElementById('hist'); th.innerHTML = '';
+    d.itens.forEach(i => {
+      const tr = document.createElement('tr');
+      celula(tr, i.servico); celula(tr, i.rotulo + ' (' + i.parametro + ')');
+      celula(tr, i.atual === null ? '? Desconhecido' : i.atual);
+      celula(tr, i.min + ' a ' + i.max);
+      const td = document.createElement('td');
+      if (PODE) {
+        const inp = document.createElement('input');
+        inp.type = 'number'; inp.min = i.min; inp.max = i.max; inp.required = true;
+        inp.setAttribute('aria-label', 'Novo valor de ' + i.parametro);
+        const msg = document.createElement('div'); msg.setAttribute('role', 'alert');
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Aplicar';
+        b.onclick = () => {
+          const v = Number(inp.value);
+          if (!Number.isInteger(v) || v < i.min || v > i.max) {
+            msg.textContent = '✖ Informe um valor entre ' + i.min + ' e ' + i.max; return; }
+          msg.textContent = '';
+          perguntar('Alterar configuração?', i.servico,
+            i.parametro + ': ' + i.atual + ' → ' + v + '. ' + CONSEQ[i.servico],
+            () => enviar('{% url "api_config_aplicar" %}', {servico: i.servico, valor: v},
+                         'aplicando ' + i.parametro));
+        };
+        td.append(inp, ' ', b, msg);
+      } else { td.textContent = 'Somente consulta'; }
+      tr.appendChild(td); tb.appendChild(tr);
+      i.historico.forEach(h => {
+        const t2 = document.createElement('tr');
+        celula(t2, i.servico); celula(t2, h.instante); celula(t2, h.usuario);
+        celula(t2, h.de + ' → ' + h.para);
+        const ta = document.createElement('td');
+        if (PODE) {
+          const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'sec';
+          rb.textContent = 'Restaurar para ' + h.de;
+          rb.onclick = () => perguntar('Restaurar versão anterior?', i.servico,
+            i.parametro + ' voltará para ' + h.de + '. ' + CONSEQ[i.servico],
+            () => enviar('{% url "api_config_restaurar" %}', {servico: i.servico, versao: h.versao},
+                         'restaurando ' + i.parametro));
+          ta.appendChild(rb);
+        } else { ta.textContent = '–'; }
+        t2.appendChild(ta); th.appendChild(t2);
+      });
+    });
+    if (!th.children.length) {
+      const t2 = document.createElement('tr'); const td = celula(t2, 'Nenhuma alteração registrada.');
+      td.colSpan = 5; th.appendChild(t2); }
+  } catch (e) { res.textContent = '⚠ Estado desconhecido: ' + e.message; }
+}
+carregar();
+</script>
+{% endblock %}

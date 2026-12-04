@@ -341,3 +341,126 @@ def api_tarefa(request, tid):
         return JsonResponse({"ok": False, "erro": "Tarefa nao encontrada"}, status=404)
     return JsonResponse({"ok": True, "tarefa": str(t.id), "estado": t.estado,
                          "servico": t.servico, "acao": t.acao, "detalhe": t.detalhe})
+
+
+import re as _re3
+import threading as _th
+from .models import ConfigVersao
+
+_LOCK_CFG = _th.Lock()
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def pagina_config(request):
+    perfil = perfil_do_usuario(request.user)
+    return render(request, "painel/config.html",
+                  {"perfil": perfil, "pode": perfil == "administrador"})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_config_info(request):
+    try:
+        estados = sshmod.configuracao_estado()
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao ler configuracoes")
+        return JsonResponse({"ok": False, "erro": "Falha ao consultar o servidor"})
+    itens = []
+    for srv, (param, mn, mx, rotulo) in sshmod.CONFIG.items():
+        hist = ConfigVersao.objects.filter(servico=srv, restaurada=False)[:5]
+        itens.append({
+            "servico": srv, "parametro": param, "rotulo": rotulo,
+            "min": mn, "max": mx, "atual": estados.get(srv),
+            "historico": [{"versao": h.versao, "de": h.valor_anterior,
+                           "para": h.valor_novo, "usuario": h.usuario,
+                           "instante": h.instante.strftime("%d/%m %H:%M:%S")}
+                          for h in hist]})
+    return JsonResponse({"ok": True, "itens": itens})
+
+
+def _evento_config(request, servico, resultado, detalhe):
+    Evento.objects.create(
+        usuario=request.user.username, perfil=perfil_do_usuario(request.user),
+        recurso=f"config/{servico}", acao="configuracao", resultado=resultado,
+        correlacao=request.correlacao, ip=request.META.get("REMOTE_ADDR"),
+        detalhe=detalhe[:200])
+
+
+@requer_perfil("administrador")
+@require_POST
+@registrar_operacao("Configuração: aplicar")
+def api_config_aplicar(request):
+    servico = request.POST.get("servico", "")
+    valor = request.POST.get("valor", "").strip()
+    if servico not in sshmod.CONFIG or not _re3.fullmatch(r"\d{1,8}", valor):
+        return JsonResponse({"ok": False, "erro": "Parametros invalidos"}, status=400)
+    param, mn, mx, _ = sshmod.CONFIG[servico]
+    if not mn <= int(valor) <= mx:
+        return JsonResponse({"ok": False, "erro":
+            f"Valor fora da faixa permitida ({mn} a {mx})"}, status=400)
+    if not _LOCK_CFG.acquire(blocking=False):
+        return JsonResponse({"ok": False, "erro":
+            "Outra alteracao de configuracao esta em andamento"}, status=409)
+    try:
+        if Tarefa.objects.filter(servico=servico, estado__in=("solicitada", "em_execucao")).exists():
+            return JsonResponse({"ok": False, "erro":
+                "Ha uma operacao em andamento neste servico"}, status=409)
+        antes = sshmod.configuracao("show", servico)["saida"]
+        r = sshmod.configuracao("apply", servico, valor)
+        if r["codigo"] == 3:
+            _evento_config(request, servico, "falha", f"{param}: {antes} -> {valor} recusada na validacao")
+            return JsonResponse({"ok": False, "erro":
+                "Validacao falhou: a versao valida anterior foi preservada"})
+        if r["codigo"] != 0:
+            _evento_config(request, servico, "falha", f"{param}: {antes} -> {valor} erro do servidor")
+            return JsonResponse({"ok": False, "erro": "O servidor recusou a alteracao"})
+        m = _re3.search(r"versao=(\d{14})", r["saida"])
+        depois = sshmod.configuracao("show", servico)["saida"]
+        if not m or int(depois) != int(valor):
+            _evento_config(request, servico, "falha", f"{param}: valor nao confirmado")
+            return JsonResponse({"ok": False, "erro": "Alteracao nao confirmada apos a aplicacao"})
+        ConfigVersao.objects.create(servico=servico, parametro=param, valor_anterior=antes,
+                                    valor_novo=depois, versao=m.group(1),
+                                    usuario=request.user.username)
+        _evento_config(request, servico, "ok", f"{param}: {antes} -> {depois}")
+        return JsonResponse({"ok": True, "anterior": antes, "atual": depois, "versao": m.group(1)})
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao aplicar configuracao")
+        return JsonResponse({"ok": False, "erro": "Falha ao aplicar a configuracao"})
+    finally:
+        _LOCK_CFG.release()
+
+
+@requer_perfil("administrador")
+@require_POST
+@registrar_operacao("Configuração: restaurar")
+def api_config_restaurar(request):
+    servico = request.POST.get("servico", "")
+    versao = request.POST.get("versao", "")
+    h = ConfigVersao.objects.filter(servico=servico, versao=versao, restaurada=False).first()
+    if not h:
+        return JsonResponse({"ok": False, "erro": "Versao nao encontrada"}, status=404)
+    if not _LOCK_CFG.acquire(blocking=False):
+        return JsonResponse({"ok": False, "erro":
+            "Outra alteracao de configuracao esta em andamento"}, status=409)
+    try:
+        antes = sshmod.configuracao("show", servico)["saida"]
+        r = sshmod.configuracao("restore", servico, versao)
+        if r["codigo"] != 0:
+            _evento_config(request, servico, "falha", f"restauracao da versao {versao} falhou")
+            return JsonResponse({"ok": False, "erro": "A restauracao falhou; estado anterior mantido"})
+        depois = sshmod.configuracao("show", servico)["saida"]
+        if int(depois) != int(h.valor_anterior):
+            _evento_config(request, servico, "falha", "restauracao nao confirmada")
+            return JsonResponse({"ok": False, "erro": "Restauracao nao confirmada"})
+        h.restaurada = True
+        h.save()
+        _evento_config(request, servico, "ok", f"{h.parametro}: {antes} -> {depois} (restauracao)")
+        return JsonResponse({"ok": True, "anterior": antes, "atual": depois})
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao restaurar configuracao")
+        return JsonResponse({"ok": False, "erro": "Falha ao restaurar a configuracao"})
+    finally:
+        _LOCK_CFG.release()
