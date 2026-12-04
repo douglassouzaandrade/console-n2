@@ -1,11 +1,11 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from . import views
+from .login import LoginLimitado
 
 urlpatterns = [
     path("", views.visao_geral, name="visao_geral"),
-    path("login/", auth_views.LoginView.as_view(
-        template_name="painel/login.html"), name="login"),
+    path("login/", LoginLimitado.as_view(), name="login"),
     path("api/metricas/", views.api_metricas, name="api_metricas"),
     path("http/", views.pagina_http, name="pagina_http"),
     path("api/http/", views.api_http, name="api_http"),

@@ -17,7 +17,7 @@
       <span>INSTITUTO FEDERAL<small>Ceará</small></span>
     </div>
     <h1 style="font-size:21px">Console de serviços</h1>
-    {% if form.errors %}<div class="msg erro" role="alert">✖ Usuário ou senha inválidos. Confira os dados e tente de novo.</div>{% endif %}
+    {% if bloqueado %}<div class="msg erro" role="alert">✖ Muitas tentativas. Aguarde 5 minutos e tente de novo.</div>{% elif form.errors %}<div class="msg erro" role="alert">✖ Usuário ou senha inválidos. Confira os dados e tente de novo.</div>{% endif %}{% if request.GET.expirada %}<div class="msg av" role="alert">⚠ Sua sessão expirou. Entre novamente.</div>{% endif %}
     {% if request.GET.next %}<div class="msg av" role="alert">⚠ Faça login para continuar.</div>{% endif %}
     <form method="post">{% csrf_token %}
       <label for="id_username">Usuário</label>{{ form.username }}
