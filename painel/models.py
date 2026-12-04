@@ -9,3 +9,37 @@ class EstadoSistema(models.Model):
 
     def __str__(self):
         return f"{self.chave}={self.valor}"
+
+
+class EventoQuerySet(models.QuerySet):
+    def update(self, *a, **k):
+        raise PermissionError("Auditoria e imutavel")
+
+    def delete(self):
+        raise PermissionError("Auditoria e imutavel")
+
+
+class Evento(models.Model):
+    """Trilha de auditoria: so insercao."""
+    usuario = models.CharField(max_length=150)
+    perfil = models.CharField(max_length=20, blank=True)
+    recurso = models.CharField(max_length=200)
+    acao = models.CharField(max_length=100)
+    instante = models.DateTimeField(auto_now_add=True, db_index=True)
+    resultado = models.CharField(max_length=10)  # ok, falha, negado
+    correlacao = models.CharField(max_length=32)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    detalhe = models.CharField(max_length=200, blank=True)
+
+    objects = EventoQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-id"]
+
+    def save(self, *a, **k):
+        if not self._state.adding:
+            raise PermissionError("Auditoria e imutavel")
+        super().save(*a, **k)
+
+    def delete(self, *a, **k):
+        raise PermissionError("Auditoria e imutavel")

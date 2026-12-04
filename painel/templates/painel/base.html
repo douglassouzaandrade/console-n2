@@ -25,7 +25,7 @@
     <a href="{% url 'pagina_logs' %}" class="{% if u == 'pagina_logs' %}ativo{% endif %}"><i>▥</i>Logs técnicos</a>
     {% endwith %}
     <hr>
-    <span class="futuro">Auditoria · Parte 2</span>
+    {% if perfil != "leitor" %}<a href="{% url 'pagina_auditoria' %}" class="{% if request.resolver_match.url_name == 'pagina_auditoria' %}ativo{% endif %}"><i>⛨</i>Auditoria</a>{% endif %}
     <span class="futuro">Novos serviços · Parte 2</span>
   </nav>
   <div class="conteudo">
