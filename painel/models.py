@@ -78,3 +78,16 @@ class ConfigVersao(models.Model):
 
     class Meta:
         ordering = ["-id"]
+
+
+class DnsVersao(models.Model):
+    """Historico de alteracoes na zona DNS para auditoria e restauracao."""
+    acao = models.CharField(max_length=20)
+    descricao = models.CharField(max_length=150)
+    versao = models.CharField(max_length=14)
+    usuario = models.CharField(max_length=150)
+    instante = models.DateTimeField(auto_now_add=True)
+    restaurada = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-id"]

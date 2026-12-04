@@ -32,5 +32,9 @@ urlpatterns = [
     path("api/config/info/", views.api_config_info, name="api_config_info"),
     path("api/config/aplicar/", views.api_config_aplicar, name="api_config_aplicar"),
     path("api/config/restaurar/", views.api_config_restaurar, name="api_config_restaurar"),
+    path("dns/", views.pagina_dns, name="pagina_dns"),
+    path("api/dns/info/", views.api_dns_info, name="api_dns_info"),
+    path("api/dns/operar/", views.api_dns_operar, name="api_dns_operar"),
+    path("api/dns/restaurar/", views.api_dns_restaurar, name="api_dns_restaurar"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

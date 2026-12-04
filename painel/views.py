@@ -464,3 +464,119 @@ def api_config_restaurar(request):
         return JsonResponse({"ok": False, "erro": "Falha ao restaurar a configuracao"})
     finally:
         _LOCK_CFG.release()
+import re as _redns
+import threading as _thdns
+from .models import DnsVersao
+
+_LOCK_DNS = _thdns.Lock()
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def pagina_dns(request):
+    perfil = perfil_do_usuario(request.user)
+    return render(request, "painel/dns.html", {
+        "perfil": perfil,
+        "pode": perfil in ("administrador", "operador"),
+    })
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_dns_info(request):
+    try:
+        registros = sshmod.dns_listar()
+        estado = coleta.estado_servico("named")
+        saude = "responde" if coleta.porta_aberta(53) else "sem resposta"
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao consultar DNS")
+        return JsonResponse({"ok": False, "erro": "Falha ao consultar servidor DNS"})
+
+    hist = DnsVersao.objects.filter(restaurada=False)[:8]
+    return JsonResponse({
+        "ok": True,
+        "zona": "empresa.test",
+        "reversa": "100.168.192.in-addr.arpa",
+        "porta": 53,
+        "estado": estado,
+        "saude": saude,
+        "registros": registros,
+        "historico": [
+            {"versao": h.versao, "acao": h.acao, "descricao": h.descricao,
+             "usuario": h.usuario, "instante": h.instante.strftime("%d/%m %H:%M:%S")}
+            for h in hist
+        ],
+    })
+
+
+def _evento_dns(request, acao, resultado, detalhe):
+    Evento.objects.create(
+        usuario=request.user.username,
+        perfil=perfil_do_usuario(request.user),
+        recurso="dns/empresa.test",
+        acao=f"dns {acao}",
+        resultado=resultado,
+        correlacao=request.correlacao,
+        ip=request.META.get("REMOTE_ADDR"),
+        detalhe=detalhe[:200],
+    )
+
+
+@requer_perfil("administrador", "operador")
+@require_POST
+@registrar_operacao("DNS: alterar zona")
+def api_dns_operar(request):
+    op = request.POST.get("op", "").strip()
+    nome = request.POST.get("nome", "").strip().lower()
+    tipo = request.POST.get("tipo", "").strip().upper()
+    valor = request.POST.get("valor", "").strip().lower()
+    antigo = request.POST.get("antigo", "").strip().lower()
+
+    if op == "add":
+        args = ["add", nome, tipo, valor]
+        desc = f"+ {nome} {tipo} {valor}"
+    elif op == "edit":
+        args = ["edit", nome, tipo, antigo, valor]
+        desc = f"~ {nome} {tipo}: {antigo} -> {valor}"
+    elif op == "del":
+        args = ["del", nome, tipo, valor]
+        desc = f"- {nome} {tipo} {valor}"
+    else:
+        return JsonResponse({"ok": False, "erro": "Operacao invalida"}, status=400)
+
+    if not _LOCK_DNS.acquire(blocking=False):
+        return JsonResponse({"ok": False, "erro": "Outra alteracao DNS esta em andamento"}, status=409)
+    try:
+        r = sshmod.dns_executar(args)
+        if r["codigo"] != 0:
+            _evento_dns(request, op, "falha", f"{desc} ({r['erro']})")
+            return JsonResponse({"ok": False, "erro": r["erro"] or "Falha ao atualizar zona"}, status=400)
+        m = _redns.search(r"versao=(\d{14})", r["saida"])
+        if m:
+            DnsVersao.objects.create(acao=op, descricao=desc[:150], versao=m.group(1), usuario=request.user.username)
+        _evento_dns(request, op, "ok", desc)
+        return JsonResponse({"ok": True})
+    finally:
+        _LOCK_DNS.release()
+
+
+@requer_perfil("administrador", "operador")
+@require_POST
+@registrar_operacao("DNS: restaurar zona")
+def api_dns_restaurar(request):
+    versao = request.POST.get("versao", "").strip()
+    h = DnsVersao.objects.filter(versao=versao, restaurada=False).first()
+    if not h:
+        return JsonResponse({"ok": False, "erro": "Versao nao encontrada"}, status=404)
+    if not _LOCK_DNS.acquire(blocking=False):
+        return JsonResponse({"ok": False, "erro": "Outra alteracao DNS esta em andamento"}, status=409)
+    try:
+        r = sshmod.dns_executar(["restore", versao])
+        if r["codigo"] != 0:
+            _evento_dns(request, "restore", "falha", f"versao {versao}: {r['erro']}")
+            return JsonResponse({"ok": False, "erro": r["erro"] or "Falha ao restaurar"}, status=400)
+        h.restaurada = True
+        h.save()
+        _evento_dns(request, "restore", "ok", f"restaurada versao {versao} ({h.descricao})")
+        return JsonResponse({"ok": True})
+    finally:
+        _LOCK_DNS.release()

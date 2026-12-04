@@ -68,7 +68,7 @@ def alterar_hostname(novo):
         t.close()
 
 
-SERVICOS_LOG = ("apache", "vsftpd", "postfix", "dovecot", "ssh")
+SERVICOS_LOG = ("apache", "vsftpd", "postfix", "dovecot", "named", "ssh")
 
 
 def consultar_logs(servico, linhas):
@@ -87,7 +87,7 @@ def consultar_logs(servico, linhas):
 
 
 ACOES_SERVICO = ("start", "stop", "restart")
-SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot")
+SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot", "named")
 
 
 def executar_servico(acao, servico):
@@ -103,7 +103,7 @@ def executar_servico(acao, servico):
 
 
 ACOES_SERVICO = ("start", "stop", "restart")
-SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot")
+SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot", "named")
 
 
 def executar_servico(acao, servico):
@@ -151,5 +151,28 @@ def configuracao_estado():
             codigo, saida, _ = _exec(t, f"sudo -n /usr/local/sbin/console-config show {s}")
             r[s] = saida if codigo == 0 else None
         return r
+    finally:
+        t.close()
+
+
+def dns_listar():
+    import json
+    t = _conectar()
+    try:
+        c, out, err = _exec(t, "sudo -n /usr/local/sbin/console-dns list")
+        if c != 0:
+            raise RuntimeError(err or "Erro ao listar zona DNS")
+        return json.loads(out)
+    finally:
+        t.close()
+
+
+def dns_executar(args):
+    import shlex
+    cmd = "sudo -n /usr/local/sbin/console-dns " + " ".join(shlex.quote(str(a)) for a in args)
+    t = _conectar()
+    try:
+        c, out, err = _exec(t, cmd)
+        return {"codigo": c, "saida": out.strip(), "erro": err.strip()}
     finally:
         t.close()
