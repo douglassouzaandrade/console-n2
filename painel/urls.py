@@ -24,5 +24,6 @@ urlpatterns = [
     path("logs/", views.pagina_logs, name="pagina_logs"),
     path("api/logs/", views.api_logs, name="api_logs"),
     path("api/operacoes/", views.api_operacoes, name="api_operacoes"),
+    path("auditoria/", views.pagina_auditoria, name="pagina_auditoria"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

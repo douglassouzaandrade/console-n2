@@ -1,0 +1,33 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>Auditoria</h1>
+<p>Escopo: <b>{{ escopo }}</b>. Registros somente de inclusão: o painel não edita nem apaga eventos.</p>
+<form method="get">
+  <label for="resultado">Resultado</label>
+  <select id="resultado" name="resultado">
+    <option value="">todos</option>
+    <option value="ok" {% if resultado == "ok" %}selected{% endif %}>ok</option>
+    <option value="falha" {% if resultado == "falha" %}selected{% endif %}>falha</option>
+    <option value="negado" {% if resultado == "negado" %}selected{% endif %}>negado</option>
+  </select>
+  <label for="q">Busca (usuário, ação ou recurso)</label>
+  <input id="q" name="q" value="{{ q }}" maxlength="50">
+  <p><button type="submit">Filtrar</button></p>
+</form>
+<table>
+  <thead><tr><th>Instante</th><th>Usuário</th><th>Perfil</th><th>Ação</th><th>Recurso</th><th>Resultado</th><th>Detalhe</th><th>Correlação</th></tr></thead>
+  <tbody>
+  {% for e in pag %}
+    <tr><td>{{ e.instante|date:"d/m/Y H:i:s" }}</td><td>{{ e.usuario }}</td><td>{{ e.perfil }}</td>
+        <td>{{ e.acao }}</td><td>{{ e.recurso }}</td>
+        <td>{% if e.resultado == "ok" %}✔ ok{% elif e.resultado == "negado" %}⚠ negado{% else %}✖ falha{% endif %}</td>
+        <td>{{ e.detalhe }}</td><td>{{ e.correlacao|slice:":8" }}</td></tr>
+  {% empty %}
+    <tr><td colspan="8">Nenhum evento encontrado.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p>Página {{ pag.number }} de {{ pag.paginator.num_pages }}
+{% if pag.has_previous %}<a href="?resultado={{ resultado }}&q={{ q|urlencode }}&pagina={{ pag.previous_page_number }}">Anterior</a>{% endif %}
+{% if pag.has_next %}<a href="?resultado={{ resultado }}&q={{ q|urlencode }}&pagina={{ pag.next_page_number }}">Próxima</a>{% endif %}</p>
+{% endblock %}

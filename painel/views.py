@@ -276,3 +276,27 @@ def api_operacoes(request):
     perfil = perfil_do_usuario(request.user)
     usuario = None if perfil == "administrador" else request.user.username
     return JsonResponse({"ok": True, "operacoes": _listar_ops(usuario)})
+
+
+from django.core.paginator import Paginator
+from django.db.models import Q
+from .models import Evento
+
+
+@requer_perfil("administrador", "operador")
+def pagina_auditoria(request):
+    perfil = perfil_do_usuario(request.user)
+    qs = Evento.objects.all()
+    if perfil != "administrador":
+        qs = qs.filter(usuario=request.user.username)
+    resultado = request.GET.get("resultado", "")
+    if resultado in ("ok", "falha", "negado"):
+        qs = qs.filter(resultado=resultado)
+    q = request.GET.get("q", "").strip()[:50]
+    if q:
+        qs = qs.filter(Q(acao__icontains=q) | Q(recurso__icontains=q)
+                       | Q(usuario__icontains=q))
+    pag = Paginator(qs, 20).get_page(request.GET.get("pagina"))
+    return render(request, "painel/auditoria.html", {
+        "perfil": perfil, "pag": pag, "resultado": resultado, "q": q,
+        "escopo": "global" if perfil == "administrador" else "suas ações"})

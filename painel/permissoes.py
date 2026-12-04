@@ -1,6 +1,11 @@
+import uuid
 from functools import wraps
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+
+from . import auditoria
+
 
 def perfil_do_usuario(user):
     if user.is_superuser or user.groups.filter(name="administrador").exists():
@@ -11,14 +16,26 @@ def perfil_do_usuario(user):
         return "leitor"
     return None
 
+
 def requer_perfil(*perfis):
-    """Checa o perfil no backend. Ocultar botao nao basta."""
+    """Autoriza no backend e audita cada requisicao."""
     def decorador(view):
         @wraps(view)
         @login_required
         def interna(request, *args, **kwargs):
-            if perfil_do_usuario(request.user) not in perfis:
+            perfil = perfil_do_usuario(request.user)
+            request.correlacao = uuid.uuid4().hex
+            if perfil not in perfis:
+                auditoria.registrar(request, perfil, "negado", "perfil insuficiente")
                 raise PermissionDenied
-            return view(request, *args, **kwargs)
+            try:
+                resp = view(request, *args, **kwargs)
+            except Exception:
+                auditoria.registrar(request, perfil, "falha", "erro interno")
+                raise
+            ok = resp.status_code < 400
+            auditoria.registrar(request, perfil, "ok" if ok else "falha",
+                                f"HTTP {resp.status_code}")
+            return resp
         return interna
     return decorador
