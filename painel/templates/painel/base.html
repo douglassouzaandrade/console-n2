@@ -19,6 +19,7 @@
     {% with u=request.resolver_match.url_name %}
     <a href="{% url 'visao_geral' %}" class="{% if u == 'visao_geral' %}ativo{% endif %}"><i>⌂</i>Visão geral</a>
     <a href="{% url 'pagina_servicos' %}" class="{% if u == 'pagina_servicos' %}ativo{% endif %}"><i>⚙</i>Serviços</a>
+    <a href="{% url 'pagina_config' %}" class="{% if u == 'pagina_config' %}ativo{% endif %}"><i>☰</i>Configurações</a>
     <a href="{% url 'pagina_http' %}" class="{% if u == 'pagina_http' %}ativo{% endif %}"><i>◎</i>HTTP</a>
     <a href="{% url 'pagina_arquivos' %}" class="{% if u == 'pagina_arquivos' %}ativo{% endif %}"><i>▤</i>Arquivos</a>
     <a href="{% url 'pagina_email' %}" class="{% if u == 'pagina_email' %}ativo{% endif %}"><i>✉</i>E-mail</a>

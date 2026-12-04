@@ -116,3 +116,40 @@ def executar_servico(acao, servico):
         return {"codigo": codigo, "erro": erro}
     finally:
         t.close()
+
+
+# servico -> (parametro, minimo, maximo, rotulo)
+CONFIG = {
+    "vsftpd": ("max_per_ip", 1, 20, "Conexões FTP por IP"),
+    "postfix": ("message_size_limit", 1000000, 50000000, "Tamanho máximo de mensagem (bytes)"),
+    "dovecot": ("mail_max_userip_connections", 1, 50, "Conexões IMAP por usuário e IP"),
+}
+
+
+def configuracao(acao, servico, arg=""):
+    if servico not in CONFIG or acao not in ("show", "apply", "restore"):
+        raise ValueError("Parametros invalidos")
+    if acao == "apply" and not re.fullmatch(r"\d{1,8}", arg):
+        raise ValueError("Valor invalido")
+    if acao == "restore" and not re.fullmatch(r"\d{14}", arg):
+        raise ValueError("Versao invalida")
+    t = _conectar()
+    try:
+        codigo, saida, erro = _exec(
+            t, f"sudo -n /usr/local/sbin/console-config {acao} {servico} {arg}".strip())
+        return {"codigo": codigo, "saida": saida, "erro": erro}
+    finally:
+        t.close()
+
+
+def configuracao_estado():
+    """Valor atual dos tres parametros, numa unica conexao."""
+    t = _conectar()
+    try:
+        r = {}
+        for s in CONFIG:
+            codigo, saida, _ = _exec(t, f"sudo -n /usr/local/sbin/console-config show {s}")
+            r[s] = saida if codigo == 0 else None
+        return r
+    finally:
+        t.close()

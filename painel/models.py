@@ -63,3 +63,18 @@ class Tarefa(models.Model):
 
     class Meta:
         ordering = ["-criada"]
+
+
+class ConfigVersao(models.Model):
+    """Historico de alteracoes de configuracao (valor anterior, novo e versao salva)."""
+    servico = models.CharField(max_length=30)
+    parametro = models.CharField(max_length=50)
+    valor_anterior = models.CharField(max_length=30)
+    valor_novo = models.CharField(max_length=30)
+    versao = models.CharField(max_length=14)
+    usuario = models.CharField(max_length=150)
+    instante = models.DateTimeField(auto_now_add=True)
+    restaurada = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-id"]
