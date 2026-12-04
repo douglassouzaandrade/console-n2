@@ -1,0 +1,101 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>Serviços</h1>
+<p>Servidor selecionado: <b>Debian · 192.168.100.10</b></p>
+<div id="resultado" role="status"></div>
+<table>
+  <thead><tr><th>Serviço</th><th>Protocolo</th><th>Porta</th><th>Estado</th><th>Saúde</th><th>Ações</th></tr></thead>
+  <tbody id="lista"><tr><td colspan="6">Carregando…</td></tr></tbody>
+</table>
+<p><small>O SSH é exibido apenas para consulta: parar o canal de administração exige um agente de recuperação independente.</small></p>
+<form id="tk" style="display:none">{% csrf_token %}</form>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 id="dlg_t"></h2>
+    <p>Servidor: <b>Debian · 192.168.100.10</b></p>
+    <p>Serviço: <b id="dlg_s"></b></p>
+    <p id="dlg_c"></p>
+    <button value="cancel" class="sec">Cancelar</button>
+    <button value="ok">Confirmar</button>
+  </form>
+</dialog>
+
+<script>
+const PODE = {{ pode|yesno:"true,false" }};
+const ICONES = {ativo: '● Ativo', inativo: '○ Inativo', falha: '✖ Falha', desconhecido: '? Desconhecido'};
+const ACOES = {
+  start:   ['Iniciar',   'O serviço será iniciado e ficará disponível aos clientes.'],
+  stop:    ['Parar',     'O serviço ficará INDISPONÍVEL até ser iniciado de novo.'],
+  restart: ['Reiniciar', 'O serviço será encerrado e iniciado de novo; haverá uma interrupção breve.']};
+const CONTROLAVEIS = ['apache2', 'vsftpd', 'postfix', 'dovecot'];
+const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
+const dlg = document.getElementById('dlg');
+const res = document.getElementById('resultado');
+let ocupado = false;
+
+function perguntar(servico, acao) {
+  document.getElementById('dlg_t').textContent = ACOES[acao][0] + ' serviço?';
+  document.getElementById('dlg_s').textContent = servico;
+  document.getElementById('dlg_c').textContent = 'Consequência: ' + ACOES[acao][1];
+  dlg.returnValue = '';
+  dlg.onclose = () => { if (dlg.returnValue === 'ok') executar(servico, acao); };
+  dlg.showModal();
+}
+
+async function executar(servico, acao) {
+  if (ocupado) return;
+  ocupado = true;
+  res.textContent = 'Em andamento… solicitando ' + ACOES[acao][0].toLowerCase() + ' de ' + servico;
+  try {
+    const f = new FormData(); f.append('servico', servico); f.append('acao', acao);
+    const r = await fetch('{% url "api_servico_acao" %}', {method: 'POST', body: f,
+      headers: {'X-CSRFToken': csrf()}, signal: AbortSignal.timeout(15000)});
+    const d = await r.json();
+    if (!d.ok) { res.textContent = '✖ ' + (d.erro || 'Falha ao solicitar'); return; }
+    await acompanhar(d.tarefa, servico, acao);
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+  finally { ocupado = false; atualizar(); }
+}
+
+async function acompanhar(id, servico, acao) {
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    const r = await fetch('/api/tarefa/' + id + '/');
+    const d = await r.json();
+    if (!d.ok) { res.textContent = '✖ ' + d.erro; return; }
+    const pref = 'Tarefa ' + id.slice(0, 8) + ' · ' + ACOES[acao][0] + ' ' + servico + ': ';
+    if (d.estado === 'concluida') { res.textContent = '✔ ' + pref + 'concluída (' + d.detalhe + ')'; return; }
+    if (d.estado === 'falha') { res.textContent = '✖ ' + pref + 'falha (' + d.detalhe + ')'; return; }
+    if (d.estado === 'desconhecido') { res.textContent = '⚠ ' + pref + 'resultado desconhecido (' + d.detalhe + ')'; return; }
+    res.textContent = 'Em andamento… ' + pref + (d.estado === 'solicitada' ? 'solicitada' : 'em execução');
+  }
+  res.textContent = '⚠ Sem confirmação no prazo. Consulte a auditoria antes de repetir.';
+}
+
+async function atualizar() {
+  try {
+    const r = await fetch('{% url "api_metricas" %}', {signal: AbortSignal.timeout(4000)});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    const tb = document.getElementById('lista'); tb.innerHTML = '';
+    d.servicos.forEach(s => {
+      const tr = document.createElement('tr');
+      [s.nome, s.protocolo, s.porta, ICONES[s.estado], s.saude === 'responde' ? '✔ Responde' : '✖ Sem resposta']
+        .forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      const td = document.createElement('td');
+      if (PODE && CONTROLAVEIS.includes(s.unidade)) {
+        ['start', 'stop', 'restart'].forEach(a => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = a === 'start' ? '' : 'sec'; b.textContent = ACOES[a][0];
+          b.onclick = () => perguntar(s.unidade, a);
+          td.append(b, ' ');
+        });
+      } else { td.textContent = CONTROLAVEIS.includes(s.unidade) ? 'Somente consulta' : 'Consulta (canal de administração)'; }
+      tr.appendChild(td); tb.appendChild(tr);
+    });
+  } catch (e) { res.textContent = '⚠ Estado desconhecido: falha ao consultar o servidor.'; }
+}
+atualizar(); setInterval(atualizar, 5000);
+</script>
+{% endblock %}

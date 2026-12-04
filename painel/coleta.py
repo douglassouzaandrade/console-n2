@@ -17,6 +17,16 @@ SERVICOS = [
 HISTORICO = deque(maxlen=180)  # 180 amostras x 5 s = 15 min
 
 
+def porta_aberta(porta, host="192.168.100.10"):
+    """Saude de aplicacao: conexao TCP na porta do servico."""
+    import socket
+    try:
+        with socket.create_connection((host, porta), timeout=2):
+            return True
+    except OSError:
+        return False
+
+
 def estado_servico(unidade):
     """Estado de UMA unidade por vez, com comando fixo (sem shell)."""
     try:
@@ -40,7 +50,8 @@ def estado_servico(unidade):
 def coletar():
     servicos = [
         {"unidade": u, "nome": n, "protocolo": p, "porta": porta,
-         "estado": estado_servico(u)}
+         "estado": estado_servico(u),
+         "saude": "responde" if porta_aberta(porta) else "sem resposta"}
         for u, n, p, porta in SERVICOS
     ]
     mem = psutil.virtual_memory()

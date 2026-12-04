@@ -43,3 +43,23 @@ class Evento(models.Model):
 
     def delete(self, *a, **k):
         raise PermissionError("Auditoria e imutavel")
+
+
+import uuid
+
+
+class Tarefa(models.Model):
+    """Operacao administrativa acompanhada por identificador."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    usuario = models.CharField(max_length=150)
+    perfil = models.CharField(max_length=20)
+    servico = models.CharField(max_length=30)
+    acao = models.CharField(max_length=10)
+    estado = models.CharField(max_length=15, default="solicitada")
+    criada = models.DateTimeField(auto_now_add=True)
+    finalizada = models.DateTimeField(null=True, blank=True)
+    detalhe = models.CharField(max_length=200, blank=True)
+    correlacao = models.CharField(max_length=32)
+
+    class Meta:
+        ordering = ["-criada"]
