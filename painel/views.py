@@ -300,3 +300,44 @@ def pagina_auditoria(request):
     return render(request, "painel/auditoria.html", {
         "perfil": perfil, "pag": pag, "resultado": resultado, "q": q,
         "escopo": "global" if perfil == "administrador" else "suas ações"})
+
+
+from . import tarefas as tarefasmod
+from .models import Tarefa
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def pagina_servicos(request):
+    perfil = perfil_do_usuario(request.user)
+    return render(request, "painel/servicos.html",
+                  {"perfil": perfil, "pode": perfil in ("administrador", "operador")})
+
+
+@requer_perfil("administrador", "operador")
+@require_POST
+def api_servico_acao(request):
+    servico = request.POST.get("servico", "")
+    acao = request.POST.get("acao", "")
+    try:
+        t = tarefasmod.solicitar(request.user.username,
+                                 perfil_do_usuario(request.user),
+                                 servico, acao, request.correlacao)
+    except ValueError:
+        return JsonResponse({"ok": False, "erro": "Servico ou acao nao permitidos"},
+                            status=400)
+    except tarefasmod.Ocupado:
+        return JsonResponse({"ok": False, "erro":
+            "Ja existe uma operacao em andamento neste servico"}, status=409)
+    return JsonResponse({"ok": True, "tarefa": str(t.id), "estado": t.estado},
+                        status=202)
+
+
+@requer_perfil("administrador", "operador")
+def api_tarefa(request, tid):
+    tarefasmod.expirar_pendentes()
+    t = Tarefa.objects.filter(pk=tid).first()
+    if not t or (perfil_do_usuario(request.user) != "administrador"
+                 and t.usuario != request.user.username):
+        return JsonResponse({"ok": False, "erro": "Tarefa nao encontrada"}, status=404)
+    return JsonResponse({"ok": True, "tarefa": str(t.id), "estado": t.estado,
+                         "servico": t.servico, "acao": t.acao, "detalhe": t.detalhe})
