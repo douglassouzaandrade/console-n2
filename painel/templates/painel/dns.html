@@ -1,0 +1,177 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>DNS interno · BIND 9</h1>
+<p>Servidor selecionado: <b>Debian · 192.168.100.10</b> · Zona direta: <b>empresa.test</b> · Zona reversa: <b>100.168.192.in-addr.arpa</b></p>
+
+<section style="display:flex;flex-wrap:wrap;margin-bottom:16px">
+  <div class="card">Estado do BIND<b id="st_bind">…</b></div>
+  <div class="card">Porta 53 (TCP/UDP)<b id="st_porta">…</b></div>
+  <div class="card">Registros na zona<b id="st_qtd">…</b></div>
+</section>
+
+<div id="resultado" role="status"></div>
+<form id="tk" style="display:none">{% csrf_token %}</form>
+
+{% if pode %}
+<h2>Novo registro DNS</h2>
+<form id="form_add" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:18px">
+  <div>
+    <label for="dns_nome">Nome (subdomínio ou @)</label>
+    <input id="dns_nome" placeholder="ex: app" maxlength="63" required>
+  </div>
+  <div>
+    <label for="dns_tipo">Tipo</label>
+    <select id="dns_tipo">
+      <option value="A">A (Endereço IPv4)</option>
+      <option value="CNAME">CNAME (Apelido)</option>
+      <option value="MX">MX (Correio)</option>
+    </select>
+  </div>
+  <div>
+    <label for="dns_valor">Valor (IP ou FQDN .empresa.test)</label>
+    <input id="dns_valor" placeholder="ex: 192.168.100.30" maxlength="120" required>
+  </div>
+  <div>
+    <button type="submit">Criar registro</button>
+  </div>
+</form>
+{% endif %}
+
+<h2>Registros ativos (empresa.test)</h2>
+<table>
+  <thead><tr><th>Nome</th><th>Tipo</th><th>Valor</th><th>Ações</th></tr></thead>
+  <tbody id="lista"><tr><td colspan="4">Carregando…</td></tr></tbody>
+</table>
+
+<h2>Versões anteriores (restauração)</h2>
+<table>
+  <thead><tr><th>Quando</th><th>Usuário</th><th>Operação</th><th>Ação</th></tr></thead>
+  <tbody id="hist"><tr><td colspan="4">Nenhuma alteração registrada.</td></tr></tbody>
+</table>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 id="dlg_t">Confirmar alteração DNS</h2>
+    <p>Servidor: <b>Debian · 192.168.100.10</b> · Zona: <b>empresa.test</b></p>
+    <p id="dlg_c"></p>
+    <button value="cancel" class="sec">Cancelar</button>
+    <button value="ok">Confirmar</button>
+  </form>
+</dialog>
+
+<script>
+const PODE = {{ pode|yesno:"true,false" }};
+const ICONES = {ativo: '● Ativo', inativo: '○ Inativo', falha: '✖ Falha', desconhecido: '? Desconhecido'};
+const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
+const dlg = document.getElementById('dlg');
+const res = document.getElementById('resultado');
+let ocupado = false;
+
+function confirmar(texto, fn) {
+  document.getElementById('dlg_c').textContent = 'Consequência: ' + texto + ' O serial será incrementado e o BIND recarregado.';
+  dlg.returnValue = '';
+  dlg.onclose = () => { if (dlg.returnValue === 'ok') fn(); };
+  dlg.showModal();
+}
+
+async function enviar(url, dados, msgAndamento) {
+  if (ocupado) return;
+  ocupado = true;
+  res.textContent = 'Em andamento… ' + msgAndamento;
+  try {
+    const f = new FormData();
+    Object.entries(dados).forEach(([k, v]) => f.append(k, v));
+    const r = await fetch(url, {method: 'POST', body: f, headers: {'X-CSRFToken': csrf()}, signal: AbortSignal.timeout(15000)});
+    if (r.status === 403) throw new Error('Sem permissão');
+    const d = await r.json();
+    res.textContent = d.ok ? '✔ Zona atualizada, validada (named-checkzone) e recarregada.' : '✖ ' + (d.erro || 'Falha');
+  } catch (e) {
+    res.textContent = '✖ Falha: ' + e.message;
+  } finally {
+    ocupado = false;
+    carregar();
+  }
+}
+
+if (PODE) {
+  document.getElementById('form_add').onsubmit = (ev) => {
+    ev.preventDefault();
+    const nome = document.getElementById('dns_nome').value.trim();
+    const tipo = document.getElementById('dns_tipo').value;
+    const valor = document.getElementById('dns_valor').value.trim();
+    confirmar(`Criar registro ${nome} (${tipo}) -> ${valor}.`, () => {
+      enviar('{% url "api_dns_operar" %}', {op: 'add', nome, tipo, valor}, 'criando registro DNS...');
+      ev.target.reset();
+    });
+  };
+}
+
+function cel(tr, txt) {
+  const td = document.createElement('td');
+  td.textContent = txt;
+  tr.appendChild(td);
+  return td;
+}
+
+async function carregar() {
+  try {
+    const r = await fetch('{% url "api_dns_info" %}', {signal: AbortSignal.timeout(10000)});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    document.getElementById('st_bind').textContent = ICONES[d.estado] || d.estado;
+    document.getElementById('st_porta').textContent = d.saude === 'responde' ? '✔ Responde' : '✖ Sem resposta';
+    document.getElementById('st_qtd').textContent = d.registros.length;
+
+    const tb = document.getElementById('lista'); tb.innerHTML = '';
+    d.registros.forEach(reg => {
+      const tr = document.createElement('tr');
+      cel(tr, reg.nome);
+      cel(tr, reg.tipo);
+      cel(tr, reg.valor);
+      const td = document.createElement('td');
+      if (PODE && !reg.protegido) {
+        const bEdit = document.createElement('button');
+        bEdit.type = 'button'; bEdit.className = 'sec'; bEdit.textContent = 'Alterar';
+        bEdit.onclick = () => {
+          const novo = prompt(`Novo valor para ${reg.nome} (${reg.tipo}):`, reg.valor);
+          if (novo && novo.trim() !== reg.valor) {
+            confirmar(`Alterar ${reg.nome} (${reg.tipo}) de ${reg.valor} para ${novo.trim()}.`, () =>
+              enviar('{% url "api_dns_operar" %}', {op: 'edit', nome: reg.nome, tipo: reg.tipo, antigo: reg.valor, valor: novo.trim()}, 'alterando registro...'));
+          }
+        };
+        const bDel = document.createElement('button');
+        bDel.type = 'button'; bDel.className = 'sec'; bDel.textContent = 'Remover';
+        bDel.onclick = () => confirmar(`Remover ${reg.nome} (${reg.tipo}) -> ${reg.valor}.`, () =>
+          enviar('{% url "api_dns_operar" %}', {op: 'del', nome: reg.nome, tipo: reg.tipo, valor: reg.valor}, 'removendo registro...'));
+        td.append(bEdit, ' ', bDel);
+      } else {
+        td.textContent = reg.protegido ? 'Registro base protegido' : 'Somente consulta';
+      }
+      tr.appendChild(td); tb.appendChild(tr);
+    });
+
+    const th = document.getElementById('hist'); th.innerHTML = '';
+    d.historico.forEach(h => {
+      const tr = document.createElement('tr');
+      cel(tr, h.instante); cel(tr, h.usuario); cel(tr, h.descricao);
+      const td = document.createElement('td');
+      if (PODE) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sec'; b.textContent = 'Restaurar anterior';
+        b.onclick = () => confirmar(`Restaurar zona para o estado anterior a "${h.descricao}".`, () =>
+          enviar('{% url "api_dns_restaurar" %}', {versao: h.versao}, 'restaurando zona DNS...'));
+        td.appendChild(b);
+      } else { td.textContent = '–'; }
+      tr.appendChild(td); th.appendChild(tr);
+    });
+    if (!th.children.length) {
+      const tr = document.createElement('tr'); const td = cel(tr, 'Nenhuma alteração registrada.');
+      td.colSpan = 4; th.appendChild(tr);
+    }
+  } catch (e) {
+    res.textContent = '⚠ Estado desconhecido: ' + e.message;
+  }
+}
+carregar();
+</script>
+{% endblock %}
