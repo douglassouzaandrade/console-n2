@@ -1,0 +1,140 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>Repositório de pacotes</h1>
+<p>Servidor selecionado: <b>Debian · 192.168.100.10</b> · distribuição <b>empresa</b>, assinada com GPG e servida pelo Apache.</p>
+<div id="resultado" role="status"></div>
+<form id="tk" style="display:none">{% csrf_token %}</form>
+
+<h2>Estado</h2>
+<table><tbody id="estado"><tr><td>Carregando…</td></tr></tbody></table>
+<p><button type="button" id="verificar" class="sec">Verificar integridade</button></p>
+
+<h2>Pacotes publicados</h2>
+<table>
+  <thead><tr><th>Pacote</th><th>Versão</th><th>Arquitetura</th><th>Tamanho</th><th>Ações</th></tr></thead>
+  <tbody id="lista"><tr><td colspan="5">Carregando…</td></tr></tbody>
+</table>
+
+{% if pode_publicar %}
+<h2>Publicar pacote</h2>
+<form id="pub" enctype="multipart/form-data">
+  <label for="pacote">Arquivo .deb (até 5 MB; arquitetura all ou amd64)</label>
+  <input type="file" id="pacote" name="pacote" accept=".deb" required>
+  <div id="erro_pub" role="alert"></div>
+  <p><button type="submit">Publicar</button></p>
+</form>
+{% else %}
+<p><em>Perfil leitor: apenas consulta e verificação.</em></p>
+{% endif %}
+
+<h2>Configurar um cliente</h2>
+<pre>sudo mkdir -p /etc/apt/keyrings
+curl -fsS http://site.empresa.test/repo/chave-publica.gpg | sudo tee /etc/apt/keyrings/empresa.gpg &gt;/dev/null
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/empresa.gpg] http://site.empresa.test/repo empresa main" | sudo tee /etc/apt/sources.list.d/empresa.list</pre>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 id="dlg_t"></h2>
+    <p>Servidor: <b>Debian · 192.168.100.10</b> · Serviço: <b>repositório empresa</b></p>
+    <p id="dlg_c"></p>
+    <button value="cancel" class="sec">Cancelar</button>
+    <button value="ok">Confirmar</button>
+  </form>
+</dialog>
+
+<script>
+const PODE_REMOVER = {{ pode_remover|yesno:"true,false" }};
+const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
+const res = document.getElementById('resultado');
+const dlg = document.getElementById('dlg');
+function td(tr, v) { const c = document.createElement('td'); c.textContent = v; tr.appendChild(c); return c; }
+function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(1) + ' KB'; }
+
+function confirmar(t, c, fn) {
+  document.getElementById('dlg_t').textContent = t;
+  document.getElementById('dlg_c').textContent = 'Consequência: ' + c;
+  dlg.returnValue = '';
+  dlg.onclose = () => { if (dlg.returnValue === 'ok') fn(); };
+  dlg.showModal();
+}
+
+async function carregar() {
+  try {
+    const r = await fetch('{% url "api_repo_info" %}', {signal: AbortSignal.timeout(20000)});
+    if (r.status === 401) throw new Error('Sessão expirada');
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    const e = document.getElementById('estado'); e.innerHTML = '';
+    [['Assinatura do índice', d.assinatura_ok ? '✔ Válida' : '✖ Inválida'],
+     ['Índice gerado em', d.indice_data || '–'],
+     ['Impressão digital da chave', d.impressao || '–'],
+     ['Pacotes', d.pacotes.length], ['Espaço em disco', kb(d.disco_bytes)]]
+      .forEach(([k, v]) => { const tr = document.createElement('tr');
+        const th = document.createElement('th'); th.textContent = k; tr.appendChild(th); td(tr, v); e.appendChild(tr); });
+    const tb = document.getElementById('lista'); tb.innerHTML = '';
+    if (!d.pacotes.length) { const tr = document.createElement('tr'); td(tr, 'Nenhum pacote publicado.').colSpan = 5; tb.appendChild(tr); }
+    d.pacotes.forEach(p => {
+      const tr = document.createElement('tr');
+      td(tr, p.pacote); td(tr, p.versao); td(tr, p.arquitetura); td(tr, kb(p.tamanho));
+      const a = document.createElement('td');
+      if (PODE_REMOVER) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.textContent = 'Remover';
+        b.onclick = () => confirmar('Remover pacote?', p.pacote + ' ' + p.versao +
+          ' deixará de estar disponível para os clientes. Quem já instalou continua com ele.', () => remover(p.pacote));
+        a.appendChild(b);
+      } else a.textContent = '–';
+      tr.appendChild(a); tb.appendChild(tr);
+    });
+  } catch (err) { res.textContent = '⚠ Estado desconhecido: ' + err.message; }
+}
+
+async function postar(url, corpo, rotulo, timeout) {
+  res.textContent = 'Em andamento… ' + rotulo;
+  const r = await fetch(url, {method: 'POST', body: corpo, headers: {'X-CSRFToken': csrf()},
+                              signal: AbortSignal.timeout(timeout || 60000)});
+  if (r.status === 403) throw new Error('Sem permissão');
+  if (r.status === 401) throw new Error('Sessão expirada');
+  return r.json();
+}
+
+async function remover(pkg) {
+  try {
+    const f = new FormData(); f.append('pacote', pkg);
+    const d = await postar('{% url "api_repo_remover" %}', f, 'removendo ' + pkg);
+    res.textContent = d.ok ? '✔ Removido: ' + d.removido : '✖ ' + d.erro;
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+  carregar();
+}
+
+document.getElementById('verificar').onclick = async () => {
+  try {
+    res.textContent = 'Em andamento… conferindo assinatura e hashes de todos os pacotes';
+    const r = await fetch('{% url "api_repo_verificar" %}', {signal: AbortSignal.timeout(60000)});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    res.textContent = d.integro
+      ? '✔ Repositório íntegro: assinatura válida, índice e hashes conferem.'
+      : '✖ Integridade comprometida: assinatura ' + (d.assinatura_ok ? 'ok' : 'INVÁLIDA') +
+        ', índice ' + (d.indice_ok ? 'ok' : 'COM ERRO') + ', arquivos ' + (d.pool_ok ? 'ok' : 'DIVERGENTES') +
+        (d.detalhe && d.detalhe.length ? ' · ' + d.detalhe.join(' ') : '');
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+};
+
+const pub = document.getElementById('pub');
+if (pub) pub.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const err = document.getElementById('erro_pub'); err.textContent = '';
+  const f = document.getElementById('pacote').files[0];
+  if (!f || !/\.deb$/.test(f.name) || /\s/.test(f.name)) { err.textContent = '✖ Selecione um arquivo .deb sem espaços no nome'; return; }
+  if (f.size > 5 * 1048576) { err.textContent = '✖ Pacote acima de 5 MB'; return; }
+  try {
+    const d = await postar('{% url "api_repo_publicar" %}', new FormData(pub), 'transferindo e publicando ' + f.name, 120000);
+    if (!d.ok) { res.textContent = '✖ ' + d.erro; return; }
+    res.textContent = '✔ Publicado: ' + d.pacote + ' ' + d.versao + ' (' + d.arquitetura + ') · SHA-256 conferido nas duas pontas: ' + d.sha256.slice(0, 16) + '…';
+    pub.reset();
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+  carregar();
+});
+carregar();
+</script>
+{% endblock %}

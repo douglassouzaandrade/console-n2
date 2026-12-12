@@ -203,3 +203,63 @@ def dhcp_info():
         return r
     finally:
         t.close()
+
+
+REPO_ACOES = ("estado", "verificar", "publicar", "remover")
+_ARG_REPO = re.compile(r"^[a-z0-9][a-z0-9+.\-]{0,63}$")
+
+
+def repo(acao, *args):
+    if acao not in REPO_ACOES or not all(_ARG_REPO.match(x) for x in args):
+        raise ValueError("Parametros invalidos")
+    t = _conectar()
+    try:
+        return _exec(t, " ".join(["sudo -n /usr/local/sbin/console-repo", acao, *args]))
+    finally:
+        t.close()
+
+
+def repo_publicar(dados):
+    """Transfere o .deb por SFTP para a entrada da conta tecnica e publica."""
+    import uuid
+    nome = uuid.uuid4().hex + ".deb"
+    t = _conectar()
+    try:
+        sftp = paramiko.SFTPClient.from_transport(t)
+        with sftp.open(f"/home/consoleops/entrada/{nome}", "wb") as f:
+            f.write(dados)
+        sftp.chmod(f"/home/consoleops/entrada/{nome}", 0o600)
+        sftp.close()
+        return _exec(t, f"sudo -n /usr/local/sbin/console-repo publicar {nome}")
+    finally:
+        t.close()
+
+
+REPO_ACOES = ("estado", "verificar", "publicar", "remover")
+_ARG_REPO = re.compile(r"^[a-z0-9][a-z0-9+.\-]{0,63}$")
+
+
+def repo(acao, *args):
+    if acao not in REPO_ACOES or not all(_ARG_REPO.match(x) for x in args):
+        raise ValueError("Parametros invalidos")
+    t = _conectar()
+    try:
+        return _exec(t, " ".join(["sudo -n /usr/local/sbin/console-repo", acao, *args]))
+    finally:
+        t.close()
+
+
+def repo_publicar(dados):
+    """Transfere o .deb por SFTP para a entrada da conta tecnica e publica."""
+    import uuid
+    nome = uuid.uuid4().hex + ".deb"
+    t = _conectar()
+    try:
+        sftp = paramiko.SFTPClient.from_transport(t)
+        with sftp.open(f"/home/consoleops/entrada/{nome}", "wb") as f:
+            f.write(dados)
+        sftp.chmod(f"/home/consoleops/entrada/{nome}", 0o600)
+        sftp.close()
+        return _exec(t, f"sudo -n /usr/local/sbin/console-repo publicar {nome}")
+    finally:
+        t.close()

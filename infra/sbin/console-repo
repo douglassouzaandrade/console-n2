@@ -1,0 +1,117 @@
+#!/usr/bin/python3
+"""Uso: console-repo <estado|verificar|publicar ARQ|remover PACOTE>"""
+import hashlib, json, os, re, shutil, subprocess, sys
+
+BASE = "/srv/repo-n2"
+DIST = "empresa"
+ENTRADA = "/home/consoleops/entrada"
+TMP = "/var/lib/console-repo"
+LIMITE = 5 * 1024 * 1024
+PKG = re.compile(r"^[a-z0-9][a-z0-9+.-]{1,60}$")
+VER = re.compile(r"^[0-9][A-Za-z0-9.+~:-]{0,40}$")
+ARQ = re.compile(r"^[0-9a-f]{32}\.deb$")
+
+
+def erro(m, c=2):
+    print(m, file=sys.stderr)
+    sys.exit(c)
+
+
+def rr(*a):
+    return subprocess.run(["/usr/sbin/runuser", "-u", "repoadm", "--", "/usr/bin/reprepro",
+                           "-b", BASE, *a], capture_output=True, text=True, timeout=180)
+
+
+def pacotes():
+    r = rr("--list-format", "${package}|${version}|${architecture}|${$filename}\n", "list", DIST)
+    vistos, itens = set(), []
+    for linha in r.stdout.splitlines():
+        p = linha.split("|")
+        if len(p) != 4 or (p[0], p[1]) in vistos:
+            continue
+        vistos.add((p[0], p[1]))
+        caminho = os.path.join(BASE, p[3])
+        itens.append({"pacote": p[0], "versao": p[1], "arquitetura": p[2],
+                      "tamanho": os.path.getsize(caminho) if os.path.exists(caminho) else 0})
+    return itens
+
+
+def assinatura_ok():
+    r = subprocess.run(["/usr/bin/gpgv", "--keyring", f"{BASE}/chave-publica.gpg",
+                        f"{BASE}/dists/{DIST}/InRelease"], capture_output=True, text=True)
+    return r.returncode == 0
+
+
+a = sys.argv[1:] + ["", ""]
+acao = a[0]
+
+if acao == "estado":
+    data, impressao = "", ""
+    try:
+        for l in open(f"{BASE}/dists/{DIST}/Release"):
+            if l.startswith("Date:"):
+                data = l.split(":", 1)[1].strip()
+        for l in open(f"{BASE}/conf/distributions"):
+            if l.startswith("SignWith:"):
+                impressao = l.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    du = subprocess.run(["/usr/bin/du", "-sb", BASE], capture_output=True, text=True)
+    print(json.dumps({"pacotes": pacotes(), "disco_bytes": int(du.stdout.split()[0]) if du.stdout else 0,
+                      "indice_data": data, "impressao": impressao, "assinatura_ok": assinatura_ok()}))
+
+elif acao == "verificar":
+    idx = rr("check", DIST)
+    pool = rr("checkpool")
+    print(json.dumps({"assinatura_ok": assinatura_ok(), "indice_ok": idx.returncode == 0,
+                      "pool_ok": pool.returncode == 0,
+                      "detalhe": (pool.stderr or idx.stderr).strip().splitlines()[-3:]}))
+
+elif acao == "publicar":
+    nome = a[1]
+    if not ARQ.match(nome):
+        erro("arquivo invalido")
+    origem = os.path.join(ENTRADA, nome)
+    destino = os.path.join(TMP, nome)
+    try:
+        if not os.path.isfile(origem) or os.path.islink(origem):
+            erro("arquivo nao encontrado")
+        if os.path.getsize(origem) > LIMITE:
+            erro("pacote acima de 5 MB")
+        r = subprocess.run(["/usr/bin/dpkg-deb", "--field", origem, "Package", "Version", "Architecture"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            erro("o arquivo nao e um pacote .deb valido")
+        campos = dict(l.split(": ", 1) for l in r.stdout.splitlines() if ": " in l)
+        pkg, ver, arq = campos.get("Package", ""), campos.get("Version", ""), campos.get("Architecture", "")
+        if not PKG.match(pkg) or not VER.match(ver):
+            erro("nome ou versao do pacote invalidos")
+        if arq not in ("all", "amd64"):
+            erro("arquitetura nao suportada (use all ou amd64)")
+        if any(p["pacote"] == pkg and p["versao"] == ver for p in pacotes()):
+            erro("esta versao ja esta publicada")
+        sha = hashlib.sha256(open(origem, "rb").read()).hexdigest()
+        shutil.copyfile(origem, destino)
+        shutil.chown(destino, "repoadm", "repoadm")
+        r = rr("includedeb", DIST, destino)
+        if r.returncode != 0:
+            erro("o reprepro recusou o pacote", 3)
+        print(json.dumps({"pacote": pkg, "versao": ver, "arquitetura": arq, "sha256": sha}))
+    finally:
+        for f in (origem, destino):
+            if os.path.exists(f):
+                os.remove(f)
+
+elif acao == "remover":
+    pkg = a[1]
+    if not PKG.match(pkg):
+        erro("nome de pacote invalido")
+    if not any(p["pacote"] == pkg for p in pacotes()):
+        erro("pacote nao publicado")
+    if rr("remove", DIST, pkg).returncode != 0:
+        erro("o reprepro nao removeu o pacote", 3)
+    rr("deleteunreferenced")
+    print(json.dumps({"removido": pkg}))
+
+else:
+    erro("acao invalida")
