@@ -68,7 +68,7 @@ def alterar_hostname(novo):
         t.close()
 
 
-SERVICOS_LOG = ("apache", "vsftpd", "postfix", "dovecot", "named", "ssh")
+SERVICOS_LOG = ("apache", "vsftpd", "postfix", "dovecot", "named", "ssh", "repositorio")
 
 
 def consultar_logs(servico, linhas):
