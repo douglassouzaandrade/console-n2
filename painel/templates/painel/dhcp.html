@@ -1,0 +1,162 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>DHCP · Kea</h1>
+<p>Servidor selecionado: <b>Debian · 192.168.100.10</b> · escuta somente na rede interna.</p>
+<div id="resultado" role="status"></div>
+<form id="tk" style="display:none">{% csrf_token %}</form>
+
+<h2>Configuração aplicada</h2>
+<table><tbody id="cfg"><tr><td>Carregando…</td></tr></tbody></table>
+
+<h2>Concessões (endereços emprestados agora)</h2>
+<table>
+  <thead><tr><th>IP</th><th>MAC</th><th>Cliente</th><th>Validade</th><th>Situação</th><th>Origem</th></tr></thead>
+  <tbody id="conc"><tr><td colspan="6">Carregando…</td></tr></tbody>
+</table>
+
+<h2>Reservas (regras: este MAC sempre recebe este IP)</h2>
+<table>
+  <thead><tr><th>MAC</th><th>IP reservado</th><th>Nome</th><th>Ações</th></tr></thead>
+  <tbody id="res"><tr><td colspan="4">Carregando…</td></tr></tbody>
+</table>
+<p><small>Remover ou alterar uma reserva <b>não revoga</b> a concessão ativa: o cliente passa a seguir a nova regra quando renovar ou pedir um endereço de novo.</small></p>
+
+{% if pode %}
+<h2>Nova reserva</h2>
+<form id="nova">
+  <label for="mac">MAC (aa:bb:cc:dd:ee:ff)</label>
+  <input id="mac" required maxlength="17" placeholder="08:00:27:eb:ca:56">
+  <label for="ip">IP (fora da faixa 192.168.100.100 a .150)</label>
+  <input id="ip" required maxlength="15" placeholder="192.168.100.20">
+  <label for="host">Nome (opcional)</label>
+  <input id="host" maxlength="32" placeholder="lubuntu">
+  <div id="erro_form" role="alert"></div>
+  <p><button type="submit">Criar reserva</button></p>
+</form>
+<h2>Versões anteriores da configuração</h2>
+<table><thead><tr><th>Versão</th><th>Ação</th></tr></thead><tbody id="vers"></tbody></table>
+{% else %}
+<p><em>Somente o administrador altera reservas.</em></p>
+{% endif %}
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 id="dlg_t"></h2>
+    <p>Servidor: <b>Debian · 192.168.100.10</b> · Serviço: <b>kea-dhcp4</b></p>
+    <p id="dlg_c"></p>
+    <button value="cancel" class="sec">Cancelar</button>
+    <button value="ok">Confirmar</button>
+  </form>
+</dialog>
+
+<script>
+const PODE = {{ pode|yesno:"true,false" }};
+const MAC_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
+const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
+const dlg = document.getElementById('dlg');
+const res = document.getElementById('resultado');
+let ocupado = false;
+
+function td(tr, v) { const c = document.createElement('td'); c.textContent = v; tr.appendChild(c); return c; }
+function linhaVazia(tb, n, txt) { const tr = document.createElement('tr'); td(tr, txt).colSpan = n; tb.appendChild(tr); }
+
+function confirmar(titulo, texto, fn) {
+  document.getElementById('dlg_t').textContent = titulo;
+  document.getElementById('dlg_c').textContent = 'Consequência: ' + texto;
+  dlg.returnValue = '';
+  dlg.onclose = () => { if (dlg.returnValue === 'ok') fn(); };
+  dlg.showModal();
+}
+
+async function enviar(url, campos, rotulo) {
+  if (ocupado) return;
+  ocupado = true;
+  res.textContent = 'Em andamento… ' + rotulo + ' (validando e reiniciando o Kea)';
+  try {
+    const f = new FormData();
+    Object.entries(campos).forEach(([k, v]) => f.append(k, v));
+    const r = await fetch(url, {method: 'POST', body: f, headers: {'X-CSRFToken': csrf()},
+                                signal: AbortSignal.timeout(40000)});
+    if (r.status === 403) throw new Error('Sem permissão');
+    if (r.status === 401) throw new Error('Sessão expirada');
+    const d = await r.json();
+    res.textContent = d.ok ? '✔ Concluído: ' + d.mensagem : '✖ ' + d.erro;
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+  finally { ocupado = false; carregar(); }
+}
+
+async function carregar() {
+  try {
+    const r = await fetch('{% url "api_dhcp_info" %}', {signal: AbortSignal.timeout(20000)});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+    const cfg = document.getElementById('cfg'); cfg.innerHTML = '';
+    if (d.config) {
+      [['Interface', d.config.interfaces.join(', ')], ['Sub-rede', d.config.subrede],
+       ['Faixa dinâmica', d.config.pools.join(', ')], ['Duração da concessão', d.config.concessao_s + ' s'],
+       ['DNS entregue', d.config.opcoes['domain-name-servers'] || '–'],
+       ['Domínio', d.config.opcoes['domain-name'] || '–'], ['Gateway', 'não anunciado']]
+        .forEach(([k, v]) => { const tr = document.createElement('tr');
+          const th = document.createElement('th'); th.textContent = k; tr.appendChild(th); td(tr, v); cfg.appendChild(tr); });
+    }
+    const tc = document.getElementById('conc'); tc.innerHTML = '';
+    if (!d.concessoes.length) linhaVazia(tc, 6, 'Nenhuma concessão registrada.');
+    d.concessoes.forEach(c => {
+      const tr = document.createElement('tr');
+      td(tr, c.ip); td(tr, c.mac); td(tr, c.hostname || '–'); td(tr, 'até ' + c.expira_txt);
+      td(tr, c.situacao === 'ativa' ? '● Ativa' : '○ Expirada');
+      td(tr, c.reservada ? 'reserva' : 'faixa dinâmica / pedido do cliente');
+      tc.appendChild(tr);
+    });
+    const tr_ = document.getElementById('res'); tr_.innerHTML = '';
+    if (!d.reservas.length) linhaVazia(tr_, 4, 'Nenhuma reserva.');
+    d.reservas.forEach(rv => {
+      const tr = document.createElement('tr');
+      td(tr, rv['hw-address']); td(tr, rv['ip-address']); td(tr, rv.hostname || '–');
+      const a = document.createElement('td');
+      if (PODE) {
+        const novoIp = document.createElement('input'); novoIp.size = 14; novoIp.placeholder = 'novo IP';
+        novoIp.setAttribute('aria-label', 'Novo IP para ' + rv['hw-address']);
+        const bAlt = document.createElement('button'); bAlt.type = 'button'; bAlt.className = 'sec'; bAlt.textContent = 'Alterar';
+        bAlt.onclick = () => confirmar('Alterar reserva?', rv['hw-address'] + ' passará a receber ' + novoIp.value +
+          ' na próxima renovação. A concessão atual não é revogada.',
+          () => enviar('{% url "api_dhcp_reserva" %}', {acao: 'alter', mac: rv['hw-address'], ip: novoIp.value}, 'alterando reserva'));
+        const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'sec'; bDel.textContent = 'Remover';
+        bDel.onclick = () => confirmar('Remover reserva?', 'A regra de ' + rv['hw-address'] +
+          ' será apagada. A concessão ativa continua até vencer.',
+          () => enviar('{% url "api_dhcp_reserva" %}', {acao: 'del', mac: rv['hw-address']}, 'removendo reserva'));
+        a.append(novoIp, ' ', bAlt, ' ', bDel);
+      } else a.textContent = 'Somente consulta';
+      tr.appendChild(a); tr_.appendChild(tr);
+    });
+    const tv = document.getElementById('vers');
+    if (tv) {
+      tv.innerHTML = '';
+      if (!d.versoes.length) linhaVazia(tv, 2, 'Nenhuma versão salva.');
+      d.versoes.slice().reverse().forEach(v => {
+        const tr = document.createElement('tr'); td(tr, v);
+        const a = document.createElement('td'); const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sec'; b.textContent = 'Restaurar';
+        b.onclick = () => confirmar('Restaurar configuração?', 'A configuração do Kea voltará à versão ' + v +
+          ' e o serviço será reiniciado.', () => enviar('{% url "api_dhcp_restaurar" %}', {versao: v}, 'restaurando'));
+        a.appendChild(b); tr.appendChild(a); tv.appendChild(tr);
+      });
+    }
+  } catch (e) { res.textContent = '⚠ Estado desconhecido: ' + e.message; }
+}
+
+const nova = document.getElementById('nova');
+if (nova) nova.addEventListener('submit', ev => {
+  ev.preventDefault();
+  const mac = document.getElementById('mac').value.trim().toLowerCase().replace(/-/g, ':');
+  const ip = document.getElementById('ip').value.trim();
+  const host = document.getElementById('host').value.trim().toLowerCase();
+  const err = document.getElementById('erro_form'); err.textContent = '';
+  if (!MAC_RE.test(mac)) { err.textContent = '✖ MAC inválido: use o formato aa:bb:cc:dd:ee:ff'; return; }
+  if (!/^192\.168\.100\.\d{1,3}$/.test(ip)) { err.textContent = '✖ IP inválido: use 192.168.100.x'; return; }
+  confirmar('Criar reserva?', mac + ' passará a receber ' + ip + ' na próxima renovação. O Kea será reiniciado.',
+    () => enviar('{% url "api_dhcp_reserva" %}', {acao: 'add', mac: mac, ip: ip, hostname: host}, 'criando reserva'));
+});
+carregar(); setInterval(carregar, 15000);
+</script>
+{% endblock %}

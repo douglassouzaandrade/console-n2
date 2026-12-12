@@ -36,5 +36,9 @@ urlpatterns = [
     path("api/dns/info/", views.api_dns_info, name="api_dns_info"),
     path("api/dns/operar/", views.api_dns_operar, name="api_dns_operar"),
     path("api/dns/restaurar/", views.api_dns_restaurar, name="api_dns_restaurar"),
+    path("dhcp/", views.pagina_dhcp, name="pagina_dhcp"),
+    path("api/dhcp/info/", views.api_dhcp_info, name="api_dhcp_info"),
+    path("api/dhcp/reserva/", views.api_dhcp_reserva, name="api_dhcp_reserva"),
+    path("api/dhcp/restaurar/", views.api_dhcp_restaurar, name="api_dhcp_restaurar"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

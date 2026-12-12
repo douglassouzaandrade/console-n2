@@ -580,3 +580,102 @@ def api_dns_restaurar(request):
         return JsonResponse({"ok": True})
     finally:
         _LOCK_DNS.release()
+
+
+import json as _json_dhcp
+import re as _re_dhcp
+import threading as _th_dhcp
+import time as _time_dhcp
+from datetime import datetime as _dt_dhcp
+
+_LOCK_DHCP = _th_dhcp.Lock()
+_MAC_RE = _re_dhcp.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+_IP_RE = _re_dhcp.compile(r"^192\.168\.100\.\d{1,3}$")
+_HOST_RE = _re_dhcp.compile(r"^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def pagina_dhcp(request):
+    perfil = perfil_do_usuario(request.user)
+    return render(request, "painel/dhcp.html",
+                  {"perfil": perfil, "pode": perfil == "administrador"})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_dhcp_info(request):
+    try:
+        d = sshmod.dhcp_info()
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao consultar DHCP")
+        return JsonResponse({"ok": False, "erro": "Falha ao consultar o servidor"})
+    agora = _time_dhcp.time()
+    reservados = {r.get("hw-address", "").lower(): r.get("ip-address")
+                  for r in (d["reservas"] or [])}
+    concessoes = []
+    for c in (d["leases"] or []):
+        ativa = c["expira"] > agora and c["estado"] == "0"
+        concessoes.append({**c, "situacao": "ativa" if ativa else "expirada",
+                           "expira_txt": _dt_dhcp.fromtimestamp(c["expira"]).strftime("%d/%m %H:%M:%S"),
+                           "reservada": reservados.get(c["mac"].lower()) == c["ip"]})
+    return JsonResponse({"ok": True, "concessoes": concessoes, "reservas": d["reservas"] or [],
+                         "config": d["config"], "versoes": d["versoes"] or []})
+
+
+def _evento_dhcp(request, resultado, detalhe):
+    Evento.objects.create(
+        usuario=request.user.username, perfil=perfil_do_usuario(request.user),
+        recurso="dhcp/reservas", acao="dhcp", resultado=resultado,
+        correlacao=request.correlacao, ip=request.META.get("REMOTE_ADDR"), detalhe=detalhe[:200])
+
+
+def _executar_dhcp(request, acao, args, descricao):
+    if not _LOCK_DHCP.acquire(blocking=False):
+        return JsonResponse({"ok": False, "erro": "Outra alteracao de DHCP esta em andamento"}, status=409)
+    try:
+        codigo, saida, erro = sshmod.dhcp(acao, *args)
+        if codigo == 0:
+            versao = _json_dhcp.loads(saida).get("versao", "")
+            _evento_dhcp(request, "ok", f"{descricao} (versao anterior {versao})")
+            return JsonResponse({"ok": True, "mensagem": descricao, "versao": versao})
+        _evento_dhcp(request, "falha", f"{descricao}: {erro}")
+        status = 400 if codigo == 2 else 200
+        return JsonResponse({"ok": False, "erro": erro or "O servidor recusou a alteracao"}, status=status)
+    except ValueError:
+        return JsonResponse({"ok": False, "erro": "Parametros invalidos"}, status=400)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha na operacao DHCP")
+        return JsonResponse({"ok": False, "erro": "Falha ao executar a operacao"})
+    finally:
+        _LOCK_DHCP.release()
+
+
+@requer_perfil("administrador")
+@require_POST
+@registrar_operacao("DHCP: reserva")
+def api_dhcp_reserva(request):
+    acao = request.POST.get("acao", "")
+    mac = request.POST.get("mac", "").strip().lower().replace("-", ":")
+    ip = request.POST.get("ip", "").strip()
+    host = request.POST.get("hostname", "").strip().lower()
+    if acao not in ("add", "alter", "del") or not _MAC_RE.match(mac):
+        return JsonResponse({"ok": False, "erro": "MAC invalido (formato aa:bb:cc:dd:ee:ff)"}, status=400)
+    if acao in ("add", "alter") and not _IP_RE.match(ip):
+        return JsonResponse({"ok": False, "erro": "IP invalido: use 192.168.100.x"}, status=400)
+    if host and not _HOST_RE.match(host):
+        return JsonResponse({"ok": False, "erro": "Nome de host invalido"}, status=400)
+    args = {"add": [mac, ip] + ([host] if host else []), "alter": [mac, ip], "del": [mac]}[acao]
+    texto = {"add": f"criar reserva {mac} -> {ip}", "alter": f"alterar reserva {mac} -> {ip}",
+             "del": f"remover reserva {mac}"}[acao]
+    return _executar_dhcp(request, acao, args, texto)
+
+
+@requer_perfil("administrador")
+@require_POST
+@registrar_operacao("DHCP: restaurar")
+def api_dhcp_restaurar(request):
+    versao = request.POST.get("versao", "")
+    if not _re_dhcp.fullmatch(r"\d{14}", versao):
+        return JsonResponse({"ok": False, "erro": "Versao invalida"}, status=400)
+    return _executar_dhcp(request, "restore", [versao], f"restaurar configuracao {versao}")

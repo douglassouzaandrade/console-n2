@@ -1,0 +1,138 @@
+#!/usr/bin/python3
+"""Uso: console-dhcp <leases|reservas|config|versoes|add|alter|del|restore> [args]"""
+import csv, ipaddress, json, os, re, shutil, subprocess, sys, tempfile, time
+
+CONF = "/etc/kea/kea-dhcp4.conf"
+LEASES = "/var/lib/kea/kea-leases4.csv"
+VERS = "/var/lib/console-dhcp"
+REDE = ipaddress.ip_network("192.168.100.0/24")
+POOL = (ipaddress.ip_address("192.168.100.100"), ipaddress.ip_address("192.168.100.150"))
+INFRA = {"192.168.100.10"}
+MAC = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+HOST = re.compile(r"^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
+
+
+def erro(msg, cod=2):
+    print(msg, file=sys.stderr)
+    sys.exit(cod)
+
+
+def ler():
+    with open(CONF) as f:
+        return json.load(f)
+
+
+def reservas(cfg):
+    return cfg["Dhcp4"]["subnet4"][0].setdefault("reservations", [])
+
+
+def valida_mac(m):
+    m = (m or "").lower()
+    if not MAC.match(m):
+        erro("MAC invalido")
+    return m
+
+
+def valida_ip(s):
+    try:
+        ip = ipaddress.ip_address(s)
+    except ValueError:
+        erro("IP invalido")
+    if ip not in REDE or ip in (REDE.network_address, REDE.broadcast_address):
+        erro("IP fora da sub-rede 192.168.100.0/24")
+    if POOL[0] <= ip <= POOL[1]:
+        erro("IP dentro da faixa dinamica (100 a 150)")
+    if str(ip) in INFRA:
+        erro("IP reservado para infraestrutura")
+    return str(ip)
+
+
+def aplicar(cfg):
+    os.makedirs(VERS, mode=0o700, exist_ok=True)
+    ts = time.strftime("%Y%m%d%H%M%S")
+    shutil.copy2(CONF, f"{VERS}/{ts}")
+    st = os.stat(CONF)
+    fd, tmp = tempfile.mkstemp(dir="/etc/kea", suffix=".json")
+    with os.fdopen(fd, "w") as f:
+        json.dump(cfg, f, indent=2)
+    r = subprocess.run(["/usr/sbin/kea-dhcp4", "-t", tmp], capture_output=True)
+    if r.returncode != 0:
+        os.unlink(tmp)
+        erro("validacao falhou; configuracao valida preservada", 3)
+    os.chown(tmp, st.st_uid, st.st_gid)
+    os.chmod(tmp, st.st_mode & 0o777)
+    os.replace(tmp, CONF)
+    subprocess.run(["/usr/bin/systemctl", "restart", "kea-dhcp4-server"])
+    time.sleep(1.5)
+    if subprocess.run(["/usr/bin/systemctl", "is-active", "--quiet", "kea-dhcp4-server"]).returncode:
+        shutil.copy2(f"{VERS}/{ts}", CONF)
+        subprocess.run(["/usr/bin/systemctl", "restart", "kea-dhcp4-server"])
+        erro("servico nao subiu; versao anterior restaurada", 3)
+    print(json.dumps({"versao": ts}))
+
+
+a = sys.argv[1:] + [""] * 4
+acao = a[0]
+
+if acao == "leases":
+    ult = {}
+    if os.path.exists(LEASES):
+        with open(LEASES) as f:
+            for r in csv.DictReader(f):
+                ult[r["address"]] = r
+    print(json.dumps([{"ip": r["address"], "mac": r["hwaddr"], "hostname": r["hostname"],
+                       "expira": int(r["expire"] or 0), "duracao": int(r["valid_lifetime"] or 0),
+                       "estado": r["state"]} for r in ult.values()]))
+elif acao == "reservas":
+    print(json.dumps(reservas(ler())))
+elif acao == "config":
+    d = ler()["Dhcp4"]
+    s = d["subnet4"][0]
+    print(json.dumps({"interfaces": d["interfaces-config"]["interfaces"], "subrede": s["subnet"],
+                      "pools": [p["pool"] for p in s.get("pools", [])],
+                      "concessao_s": d.get("valid-lifetime"),
+                      "opcoes": {o["name"]: o["data"] for o in d.get("option-data", []) + s.get("option-data", [])}}))
+elif acao == "versoes":
+    print(json.dumps(sorted(os.listdir(VERS))[-10:] if os.path.isdir(VERS) else []))
+elif acao == "add":
+    cfg = ler()
+    mac, ip = valida_mac(a[1]), valida_ip(a[2])
+    host = a[3].lower()
+    if host and not HOST.match(host):
+        erro("Nome de host invalido")
+    rs = reservas(cfg)
+    if any(r.get("hw-address", "").lower() == mac for r in rs):
+        erro("Ja existe reserva para este MAC")
+    if any(r.get("ip-address") == ip for r in rs):
+        erro("IP ja reservado para outro cliente")
+    novo = {"hw-address": mac, "ip-address": ip}
+    if host:
+        novo["hostname"] = host
+    rs.append(novo)
+    aplicar(cfg)
+elif acao == "alter":
+    cfg = ler()
+    mac, ip = valida_mac(a[1]), valida_ip(a[2])
+    rs = reservas(cfg)
+    alvo = next((r for r in rs if r.get("hw-address", "").lower() == mac), None)
+    if not alvo:
+        erro("Reserva nao encontrada")
+    if any(r.get("ip-address") == ip and r is not alvo for r in rs):
+        erro("IP ja reservado para outro cliente")
+    alvo["ip-address"] = ip
+    aplicar(cfg)
+elif acao == "del":
+    cfg = ler()
+    mac = valida_mac(a[1])
+    rs = reservas(cfg)
+    if not any(r.get("hw-address", "").lower() == mac for r in rs):
+        erro("Reserva nao encontrada")
+    cfg["Dhcp4"]["subnet4"][0]["reservations"] = [r for r in rs if r.get("hw-address", "").lower() != mac]
+    aplicar(cfg)
+elif acao == "restore":
+    if not re.fullmatch(r"\d{14}", a[1]) or not os.path.exists(f"{VERS}/{a[1]}"):
+        erro("Versao inexistente")
+    with open(f"{VERS}/{a[1]}") as f:
+        aplicar(json.load(f))
+else:
+    erro("acao invalida")
