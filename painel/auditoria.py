@@ -5,7 +5,7 @@ from .models import Evento
 
 log = logging.getLogger(__name__)
 # Telemetria automatica (polling a cada 5 s) nao e acao do usuario
-IGNORAR = {"/api/metricas/", "/api/operacoes/"}
+IGNORAR = {"/api/metricas/", "/api/operacoes/", "/api/dhcp/info/"}
 
 
 def registrar(request, perfil, resultado, detalhe=""):

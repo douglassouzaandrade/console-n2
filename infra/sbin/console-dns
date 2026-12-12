@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Gestor restrito de zonas BIND9 para o console N2."""
+import ipaddress
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+
+ZONA_DIRETA = "/etc/bind/zones/db.empresa.test"
+ZONA_REVERSA = "/etc/bind/zones/db.192.168.100"
+BACKUP_DIR = "/var/lib/console-dns"
+RE_NOME = re.compile(r"^(@|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)$")
+RE_FQDN = re.compile(r"^[a-z0-9.-]+\.empresa\.test\.?$")
+PROTEGIDOS = {("@", "SOA"), ("@", "NS"), ("ns1", "A")}
+
+
+def ler_zona(caminho):
+    with open(caminho, "r", encoding="utf-8") as f:
+        return f.readlines()
+
+
+def proximo_serial(atual_str):
+    hoje = datetime.now().strftime("%Y%m%d") + "01"
+    try:
+        atual = int(atual_str)
+        base = int(hoje)
+        return str(atual + 1 if atual >= base else base)
+    except ValueError:
+        return hoje
+
+
+def atualizar_serial(linhas):
+    novas = []
+    alterado = False
+    for linha in linhas:
+        m = re.match(r"^(\s*)(\d{10})(\s*;\s*Serial.*)$", linha)
+        if m and not alterado:
+            novo = proximo_serial(m.group(2))
+            novas.append(f"{m.group(1)}{novo}{m.group(3)}\n")
+            alterado = True
+        else:
+            novas.append(linha)
+    return novas
+
+
+def parse_registros():
+    regs = []
+    for idx, linha in enumerate(ler_zona(ZONA_DIRETA), 1):
+        s = linha.strip()
+        if not s or s.startswith(";") or s.startswith("$") or "(" in s or ")" in s or ";" in s and "Serial" in s:
+            continue
+        partes = s.split()
+        if len(partes) >= 4 and partes[1] == "IN":
+            nome, tipo = partes[0], partes[2]
+            if tipo == "MX" and len(partes) >= 5:
+                valor = f"{partes[3]} {partes[4]}"
+            else:
+                valor = partes[3]
+            regs.append({"linha": idx, "nome": nome, "tipo": tipo, "valor": valor,
+                         "protegido": (nome, tipo) in PROTEGIDOS})
+    return regs
+
+
+def validar_entrada(nome, tipo, valor):
+    nome = nome.strip().lower()
+    tipo = tipo.strip().upper()
+    valor = valor.strip().lower()
+    if tipo not in ("A", "CNAME", "MX"):
+        raise ValueError("Tipo nao permitido (use A, CNAME ou MX)")
+    if not RE_NOME.match(nome):
+        raise ValueError("Nome de registro invalido")
+    if tipo == "A":
+        if nome == "@":
+            raise ValueError("Use subdominio para registro A")
+        ip = ipaddress.IPv4Address(valor)
+        if not ip.is_private:
+            raise ValueError("Apenas IPs privados sao aceitos")
+        valor = str(ip)
+    elif tipo == "CNAME":
+        if nome == "@":
+            raise ValueError("CNAME nao permitido na raiz @")
+        if not RE_FQDN.match(valor):
+            raise ValueError("Destino CNAME deve terminar em .empresa.test")
+        if not valor.endswith("."):
+            valor += "."
+    elif tipo == "MX":
+        if nome != "@":
+            raise ValueError("MX permitido apenas na raiz @")
+        partes = valor.split()
+        if len(partes) != 2 or not partes[0].isdigit() or not (1 <= int(partes[0]) <= 100):
+            raise ValueError("MX exige prioridade (1-100) e destino")
+        if not RE_FQDN.match(partes[1]):
+            raise ValueError("Destino MX deve terminar em .empresa.test")
+        dest = partes[1] if partes[1].endswith(".") else partes[1] + "."
+        valor = f"{int(partes[0])} {dest}"
+    return nome, tipo, valor
+
+
+def salvar_backup():
+    os.makedirs(BACKUP_DIR, mode=0o700, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d%H%M%S")
+    dest = os.path.join(BACKUP_DIR, ts)
+    os.makedirs(dest, mode=0o700)
+    shutil.copy2(ZONA_DIRETA, os.path.join(dest, "db.empresa.test"))
+    shutil.copy2(ZONA_REVERSA, os.path.join(dest, "db.192.168.100"))
+    return ts
+
+
+def sincronizar_ptr(linhas_direta):
+    """Atualiza PTRs da sub-rede 192.168.100.x a partir dos registros A."""
+    ptrs = {}
+    for linha in linhas_direta:
+        p = linha.strip().split()
+        if len(p) >= 4 and p[1] == "IN" and p[2] == "A":
+            nome, ip = p[0], p[3]
+            if ip.startswith("192.168.100.") and nome != "ns1":
+                octeto = ip.split(".")[-1]
+                ptrs.setdefault(octeto, f"{nome}.empresa.test.")
+    linhas_rev = []
+    for linha in ler_zona(ZONA_REVERSA):
+        p = linha.strip().split()
+        if len(p) >= 4 and p[1] == "IN" and p[2] == "PTR":
+            continue
+        linhas_rev.append(linha)
+    linhas_rev = atualizar_serial(linhas_rev)
+    for octeto in sorted(ptrs, key=int):
+        linhas_rev.append(f"{octeto:<8}IN      PTR     {ptrs[octeto]}\n")
+    with open(ZONA_REVERSA, "w", encoding="utf-8") as f:
+        f.writelines(linhas_rev)
+
+
+def aplicar_e_validar(novas_linhas, ts_backup):
+    novas_linhas = atualizar_serial(novas_linhas)
+    with open(ZONA_DIRETA, "w", encoding="utf-8") as f:
+        f.writelines(novas_linhas)
+    sincronizar_ptr(novas_linhas)
+
+    c1 = subprocess.run(["/usr/bin/named-checkzone", "empresa.test", ZONA_DIRETA], capture_output=True, text=True)
+    c2 = subprocess.run(["/usr/bin/named-checkzone", "100.168.192.in-addr.arpa", ZONA_REVERSA], capture_output=True, text=True)
+    if c1.returncode != 0 or c2.returncode != 0:
+        restaurar_arquivos(ts_backup)
+        print("Validacao BIND falhou; versao anterior restaurada", file=sys.stderr)
+        sys.exit(3)
+
+    r = subprocess.run(["/usr/bin/systemctl", "reload", "named"], capture_output=True, text=True)
+    if r.returncode != 0:
+        restaurar_arquivos(ts_backup)
+        print("Recarga BIND falhou; versao anterior restaurada", file=sys.stderr)
+        sys.exit(3)
+
+
+def restaurar_arquivos(ts):
+    origem = os.path.join(BACKUP_DIR, ts)
+    shutil.copy2(os.path.join(origem, "db.empresa.test"), ZONA_DIRETA)
+    shutil.copy2(os.path.join(origem, "db.192.168.100"), ZONA_REVERSA)
+    subprocess.run(["/usr/bin/systemctl", "reload", "named"], capture_output=True)
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(2)
+    cmd = sys.argv[1]
+
+    if cmd == "list":
+        import json
+        print(json.dumps(parse_registros()))
+
+    elif cmd == "add":
+        if len(sys.argv) != 5:
+            sys.exit(2)
+        nome, tipo, valor = validar_entrada(sys.argv[2], sys.argv[3], sys.argv[4])
+        atuais = parse_registros()
+        if any(r["nome"] == nome and r["tipo"] == tipo and r["valor"] == valor for r in atuais):
+            print("Registro duplicado", file=sys.stderr)
+            sys.exit(2)
+        if tipo == "CNAME" and any(r["nome"] == nome for r in atuais):
+            print("Conflito: ja existe registro com este nome", file=sys.stderr)
+            sys.exit(2)
+        if any(r["nome"] == nome and r["tipo"] == "CNAME" for r in atuais):
+            print("Conflito: nome ja usado por CNAME", file=sys.stderr)
+            sys.exit(2)
+        ts = salvar_backup()
+        linhas = ler_zona(ZONA_DIRETA)
+        linhas.append(f"{nome:<8}IN      {tipo:<8}{valor}\n")
+        aplicar_e_validar(linhas, ts)
+        print(f"versao={ts}")
+
+    elif cmd == "edit":
+        if len(sys.argv) != 6:
+            sys.exit(2)
+        nome, tipo, novo_valor = validar_entrada(sys.argv[2], sys.argv[3], sys.argv[5])
+        antigo_valor = sys.argv[4].strip().lower()
+        if (nome, tipo) in PROTEGIDOS:
+            print("Registro protegido do sistema", file=sys.stderr)
+            sys.exit(2)
+        ts = salvar_backup()
+        linhas = ler_zona(ZONA_DIRETA)
+        achou = False
+        novas = []
+        for l in linhas:
+            p = l.strip().split()
+            if not achou and len(p) >= 4 and p[1] == "IN" and p[0] == nome and p[2] == tipo:
+                val_atual = f"{p[3]} {p[4]}" if tipo == "MX" and len(p) >= 5 else p[3]
+                if val_atual == antigo_valor:
+                    novas.append(f"{nome:<8}IN      {tipo:<8}{novo_valor}\n")
+                    achou = True
+                    continue
+            novas.append(l)
+        if not achou:
+            print("Registro original nao encontrado", file=sys.stderr)
+            sys.exit(2)
+        aplicar_e_validar(novas, ts)
+        print(f"versao={ts}")
+
+    elif cmd == "del":
+        if len(sys.argv) != 5:
+            sys.exit(2)
+        nome = sys.argv[2].strip().lower()
+        tipo = sys.argv[3].strip().upper()
+        valor = sys.argv[4].strip().lower()
+        if (nome, tipo) in PROTEGIDOS:
+            print("Registro protegido do sistema", file=sys.stderr)
+            sys.exit(2)
+        ts = salvar_backup()
+        linhas = ler_zona(ZONA_DIRETA)
+        achou = False
+        novas = []
+        for l in linhas:
+            p = l.strip().split()
+            if not achou and len(p) >= 4 and p[1] == "IN" and p[0] == nome and p[2] == tipo:
+                val_atual = f"{p[3]} {p[4]}" if tipo == "MX" and len(p) >= 5 else p[3]
+                if val_atual == valor:
+                    achou = True
+                    continue
+            novas.append(l)
+        if not achou:
+            print("Registro nao encontrado", file=sys.stderr)
+            sys.exit(2)
+        aplicar_e_validar(novas, ts)
+        print(f"versao={ts}")
+
+    elif cmd == "restore":
+        if len(sys.argv) != 3 or not re.fullmatch(r"\d{14}", sys.argv[2]):
+            sys.exit(2)
+        ts_alvo = sys.argv[2]
+        if not os.path.isdir(os.path.join(BACKUP_DIR, ts_alvo)):
+            print("Versao inexistente", file=sys.stderr)
+            sys.exit(2)
+        ts_atual = salvar_backup()
+        restaurar_arquivos(ts_alvo)
+        print(f"restaurada={ts_alvo};backup_anterior={ts_atual}")
+
+    else:
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(2)

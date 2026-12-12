@@ -1,0 +1,68 @@
+#!/bin/bash
+# Uso: console-config <show|apply|restore|list> <servico> [valor|versao]
+set -euo pipefail
+acao="${1:-}"; srv="${2:-}"; arg="${3:-}"
+VERS=/var/lib/console-config
+case "$srv" in
+  vsftpd)  ARQ=/etc/vsftpd.conf;                    MIN=1;       MAX=20 ;;
+  postfix) ARQ=/etc/postfix/main.cf;                MIN=1000000; MAX=50000000 ;;
+  dovecot) ARQ=/etc/dovecot/conf.d/98-console.conf; MIN=1;       MAX=50 ;;
+  *) echo "servico invalido" >&2; exit 2 ;;
+esac
+
+atual() {
+  case "$srv" in
+    vsftpd)  v=$(grep -E '^max_per_ip=' "$ARQ" | tail -n1 | cut -d= -f2 || true); echo "${v:-0}" ;;
+    postfix) /usr/sbin/postconf -h message_size_limit ;;
+    dovecot) /usr/bin/doveconf -h mail_max_userip_connections ;;
+  esac
+}
+
+recarregar() {
+  case "$srv" in
+    vsftpd)  /usr/bin/systemctl restart vsftpd; sleep 1; /usr/bin/systemctl is-active --quiet vsftpd ;;
+    postfix) /usr/sbin/postfix check && /usr/bin/systemctl reload postfix ;;
+    dovecot) /usr/bin/doveconf -n >/dev/null 2>&1 && /usr/bin/systemctl reload dovecot ;;
+  esac
+}
+
+guardar() {
+  install -d -m 700 "$VERS/$srv"
+  ts=$(date +%Y%m%d%H%M%S)
+  [ -f "$ARQ" ] || echo "# gerenciado pelo console" > "$ARQ"
+  cp -a "$ARQ" "$VERS/$srv/$ts"
+}
+
+case "$acao" in
+  show) atual ;;
+  list) ls -1 "$VERS/$srv" 2>/dev/null | tail -n 10 || true ;;
+  apply)
+    [[ "$arg" =~ ^[0-9]{1,8}$ ]] || { echo "valor invalido" >&2; exit 2; }
+    (( 10#$arg >= MIN && 10#$arg <= MAX )) || { echo "fora da faixa" >&2; exit 2; }
+    n=$((10#$arg))
+    guardar
+    case "$srv" in
+      vsftpd)
+        if grep -q '^max_per_ip=' "$ARQ"; then sed -i "s/^max_per_ip=.*/max_per_ip=$n/" "$ARQ"
+        else echo "max_per_ip=$n" >> "$ARQ"; fi ;;
+      postfix) /usr/sbin/postconf -e "message_size_limit=$n" ;;
+      dovecot) echo "mail_max_userip_connections = $n" > "$ARQ" ;;
+    esac
+    if ! recarregar; then
+      cp -a "$VERS/$srv/$ts" "$ARQ"; recarregar || true
+      echo "validacao falhou; versao anterior restaurada" >&2; exit 3
+    fi
+    echo "versao=$ts" ;;
+  restore)
+    [[ "$arg" =~ ^[0-9]{14}$ ]] || { echo "versao invalida" >&2; exit 2; }
+    [ -f "$VERS/$srv/$arg" ] || { echo "versao inexistente" >&2; exit 2; }
+    tmp=$(mktemp); cp "$VERS/$srv/$arg" "$tmp"
+    guardar
+    cp "$tmp" "$ARQ"; rm -f "$tmp"
+    if ! recarregar; then
+      cp -a "$VERS/$srv/$ts" "$ARQ"; recarregar || true
+      echo "restauracao falhou; estado anterior mantido" >&2; exit 3
+    fi
+    echo "restaurada=$arg" ;;
+  *) echo "acao invalida" >&2; exit 2 ;;
+esac

@@ -1,0 +1,16 @@
+#!/bin/bash
+# Uso: console-logs <servico> <linhas>
+set -euo pipefail
+srv="${1:-}"
+n="${2:-}"
+if [[ ! "$n" =~ ^[0-9]{1,3}$ ]] || (( n < 1 || n > 200 )); then
+  echo "linhas invalido" >&2; exit 2
+fi
+case "$srv" in
+  apache)  exec /usr/bin/tail -n "$n" /var/log/apache2/access.log ;;
+  vsftpd)  exec /usr/bin/journalctl -u vsftpd -n "$n" --no-pager -q ;;
+  postfix) exec /usr/bin/journalctl -t postfix/smtpd -t postfix/local -t postfix/qmgr -n "$n" --no-pager -q ;;
+  dovecot) exec /usr/bin/journalctl -u dovecot -n "$n" --no-pager -q ;;
+  ssh)     exec /usr/bin/journalctl -u ssh -n "$n" --no-pager -q ;;
+  *) echo "servico invalido" >&2; exit 2 ;;
+esac

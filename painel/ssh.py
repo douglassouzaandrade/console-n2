@@ -176,3 +176,30 @@ def dns_executar(args):
         return {"codigo": c, "saida": out.strip(), "erro": err.strip()}
     finally:
         t.close()
+
+
+DHCP_ACOES = ("leases", "reservas", "config", "versoes", "add", "alter", "del", "restore")
+_ARG_DHCP = re.compile(r"^[0-9a-z:.\-]{1,40}$")
+
+
+def dhcp(acao, *args):
+    if acao not in DHCP_ACOES or not all(_ARG_DHCP.match(x) for x in args):
+        raise ValueError("Parametros invalidos")
+    t = _conectar()
+    try:
+        return _exec(t, " ".join(["sudo -n /usr/local/sbin/console-dhcp", acao, *args]))
+    finally:
+        t.close()
+
+
+def dhcp_info():
+    import json
+    t = _conectar()
+    try:
+        r = {}
+        for a in ("leases", "reservas", "config", "versoes"):
+            codigo, saida, _ = _exec(t, f"sudo -n /usr/local/sbin/console-dhcp {a}")
+            r[a] = json.loads(saida) if codigo == 0 and saida else None
+        return r
+    finally:
+        t.close()
