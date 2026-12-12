@@ -1,0 +1,5 @@
+pacotes,vistos_no_cliente,update_media_s,update_min_s,update_max_s,indice_bytes,instalar_pequeno_s,pequeno_instalado,instalar_grande_s,grande_instalado
+10,10,0.978,0.198,2.492,4793,1.158,sim,0.574,sim
+50,50,0.313,0.241,0.451,20713,0.866,sim,0.779,sim
+100,100,0.346,0.304,0.382,40613,0.826,sim,0.594,sim
+200,200,0.187,0.177,0.201,80413,0.558,sim,0.516,sim
