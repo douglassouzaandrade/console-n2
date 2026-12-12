@@ -12,5 +12,6 @@ case "$srv" in
   postfix) exec /usr/bin/journalctl -t postfix/smtpd -t postfix/local -t postfix/qmgr -n "$n" --no-pager -q ;;
   dovecot) exec /usr/bin/journalctl -u dovecot -n "$n" --no-pager -q ;;
   ssh)     exec /usr/bin/journalctl -u ssh -n "$n" --no-pager -q ;;
+  repositorio) /usr/bin/grep -a ' /repo/' /var/log/apache2/access.log | /usr/bin/tail -n "$n" || true ;;
   *) echo "servico invalido" >&2; exit 2 ;;
 esac
