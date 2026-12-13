@@ -11,6 +11,7 @@ SERVICOS = [
     ("postfix", "Postfix", "SMTP", 25),
     ("dovecot", "Dovecot", "IMAP", 143),
     ("ssh", "OpenSSH", "SSH", 22),
+    ("named", "BIND 9", "DNS", 53),
 ]
 
 # Historico em memoria (vale so durante a execucao)

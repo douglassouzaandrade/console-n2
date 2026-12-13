@@ -31,11 +31,10 @@
     {% endwith %}
     <hr>
     {% if perfil != "leitor" %}<a href="{% url 'pagina_auditoria' %}" class="{% if request.resolver_match.url_name == 'pagina_auditoria' %}ativo{% endif %}"><i>⛨</i>Auditoria</a>{% endif %}
-    <span class="futuro">Novos serviços · Parte 2</span>
   </nav>
   <div class="conteudo">
     <div class="topo">
-      <span class="tit">Console integrado de serviços <small>N2 · Parte 1</small></span>
+      <span class="tit">Console integrado de serviços <small>N2 · Parte 2</small></span>
       <span class="badge">Debian · 192.168.100.10</span>
       <span>{{ user.username }} ({{ perfil }})
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="sec">Sair</button></form>
