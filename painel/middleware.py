@@ -9,7 +9,7 @@ from django.urls import reverse
 
 INATIVIDADE = int(os.environ.get("SESSAO_INATIVIDADE_S", 15 * 60))
 ABSOLUTO = int(os.environ.get("SESSAO_ABSOLUTA_S", 8 * 3600))
-AUTOMATICAS = ("/api/metricas/", "/api/operacoes/")
+AUTOMATICAS = ("/api/metricas/", "/api/operacoes/", "/api/lab/info/")
 
 
 class IpDoProxy:

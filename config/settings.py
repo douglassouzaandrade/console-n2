@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-y+bc__*-l#3#*e=%r*u_!!!@gay9^i313w9f@*6h3r@q(&bqt=
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ["192.168.100.10", "site.empresa.test", "localhost"]
+ALLOWED_HOSTS = ["192.168.100.10", "192.168.56.10", "site.empresa.test", "console.empresa.test", "localhost"]
 
 
 # Application definition
@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'painel',
+    'laboratorio',
 ]
 
 MIDDLEWARE = [
@@ -151,7 +152,8 @@ MIDDLEWARE.insert(0, "painel.middleware.IpDoProxy")
 MIDDLEWARE.insert(MIDDLEWARE.index("django.contrib.auth.middleware.AuthenticationMiddleware") + 1,
                   "painel.middleware.ExpiracaoSessao")
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-CSRF_TRUSTED_ORIGINS = ["https://192.168.100.10:8443", "https://console.empresa.test:8443"]
+CSRF_TRUSTED_ORIGINS = ["https://192.168.100.10:8443", "https://console.empresa.test:8443",
+                        "https://192.168.56.10:8443"]
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

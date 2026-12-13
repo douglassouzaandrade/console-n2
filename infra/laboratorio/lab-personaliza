@@ -1,0 +1,23 @@
+#!/bin/bash
+# Unico comando que a conta "provisor" pode executar com sudo (chamado pelo console).
+#   lab-personaliza info              -> JSON com hostname, nproc, memoria e estado do xrdp
+#   lab-personaliza usuario <login>   -> cria/atualiza o usuario do desktop; senha pela entrada padrao
+set -euo pipefail
+case "${1:-}" in
+  info)
+    read -r _ total usada _ < <(free -m | awk '/^Mem:/{print $1, $2, $3, $4}')
+    printf '{"hostname":"%s","nproc":%d,"memoria_total_mb":%d,"memoria_usada_mb":%d,"xrdp":"%s","imagem":"%s"}\n' \
+      "$(hostname)" "$(nproc)" "$total" "$usada" "$(systemctl is-active xrdp || true)" \
+      "$(head -c 60 /etc/lab-n2-imagem 2>/dev/null | tr -d '"\n')"
+    ;;
+  usuario)
+    login="${2:-}"
+    [[ "$login" =~ ^[a-z][a-z0-9]{0,15}$ ]] || { echo "login invalido" >&2; exit 2; }
+    case "$login" in root|labadmin|provisor|xrdp|daemon|bin|sys|nobody) exit 2;; esac
+    IFS= read -r senha
+    [ "${#senha}" -ge 8 ] || { echo "senha curta" >&2; exit 2; }
+    id "$login" >/dev/null 2>&1 || useradd -m -s /bin/bash "$login"
+    printf '%s:%s\n' "$login" "$senha" | chpasswd
+    ;;
+  *) echo "uso: lab-personaliza info | usuario <login>" >&2; exit 2;;
+esac
