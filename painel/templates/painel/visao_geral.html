@@ -21,6 +21,26 @@
   <tbody id="servicos"></tbody>
 </table>
 
+<h2>Operações recentes</h2>
+<table>
+  <thead><tr><th>Hora</th><th>Usuário</th><th>Operação</th><th>Situação</th><th>Duração</th><th>Detalhe</th></tr></thead>
+  <tbody id="operacoes"><tr><td colspan="6">Nenhuma operação nesta execução.</td></tr></tbody>
+</table>
+<script>
+const SIT = {andamento: '… Em andamento', concluida: '✔ Concluída', falha: '✖ Falha'};
+window.renderOperacoes = function (ops) {
+  if (!ops.length) return;
+  const tb = document.getElementById('operacoes'); tb.innerHTML = '';
+  ops.slice(0, 10).forEach(o => {
+    const tr = tb.insertRow();
+    [o.inicio, o.usuario, o.nome, SIT[o.estado],
+     o.duracao_ms === null ? '–' : o.duracao_ms + ' ms', o.detalhe || ''].forEach(v => {
+      tr.insertCell().textContent = v;
+    });
+  });
+};
+</script>
+
 <style>.card{border:1px solid #ccc;border-radius:8px;padding:.8rem 1.2rem;min-width:130px}</style>
 <script src="{% static 'painel/chart.umd.js' %}"></script>
 <script>

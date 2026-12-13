@@ -76,10 +76,12 @@ acao = a[0]
 
 if acao == "leases":
     ult = {}
-    if os.path.exists(LEASES):
-        with open(LEASES) as f:
-            for r in csv.DictReader(f):
-                ult[r["address"]] = r
+    # O Kea consolida periodicamente (LFC) em .2 e .1; ler na ordem em que ele mesmo le
+    for arq in (LEASES + ".2", LEASES + ".1", LEASES):
+        if os.path.exists(arq):
+            with open(arq) as f:
+                for r in csv.DictReader(f):
+                    ult[r["address"]] = r
     print(json.dumps([{"ip": r["address"], "mac": r["hwaddr"], "hostname": r["hostname"],
                        "expira": int(r["expire"] or 0), "duracao": int(r["valid_lifetime"] or 0),
                        "estado": r["state"]} for r in ult.values()]))
