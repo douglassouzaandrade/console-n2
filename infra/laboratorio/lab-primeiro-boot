@@ -1,0 +1,21 @@
+#!/bin/bash
+# Primeiro boot de cada clone: identidade propria (machine-id, hostname, chaves SSH/RDP)
+# e bloqueio das credenciais compartilhadas da imagem-base.
+set -e
+mkdir -p /var/lib/lab-n2
+rm -f /etc/machine-id
+systemd-machine-id-setup
+mac=$(tr -d ':' < /sys/class/net/enp0s3/address)
+nome="lab-${mac: -6}"
+echo "$nome" > /etc/hostname
+hostname "$nome"
+sed -i '/^127\.0\.1\.1/d' /etc/hosts
+echo "127.0.1.1 $nome" >> /etc/hosts
+rm -f /etc/ssh/ssh_host_*
+ssh-keygen -A
+make-ssl-cert generate-default-snakeoil --force-overwrite
+rm -f /etc/xrdp/rsakeys.ini
+xrdp-keygen xrdp /etc/xrdp/rsakeys.ini >/dev/null 2>&1 || true
+passwd -l labadmin
+passwd -l root
+date -Is > /var/lib/lab-n2/personalizado

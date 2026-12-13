@@ -1,0 +1,13 @@
+[Unit]
+Description=Laboratorio N2: identidade propria do clone no primeiro boot
+After=local-fs.target
+Before=ssh.service xrdp.service networking.service
+ConditionPathExists=!/var/lib/lab-n2/personalizado
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lab-primeiro-boot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

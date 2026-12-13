@@ -1,0 +1,175 @@
+{% extends "painel/base.html" %}
+{% block conteudo %}
+<h1>Laboratório virtual</h1>
+<p>Console: <b>Debian · 192.168.100.10</b> · Hipervisor: <b>computador físico (VirtualBox)</b>, via agente autenticado em 192.168.56.1:8770.</p>
+<div id="resultado" role="status"></div>
+<form id="tk" style="display:none">{% csrf_token %}</form>
+
+<h2>Host físico <small id="host_idade"></small></h2>
+<table><tbody id="host"><tr><td>Carregando…</td></tr></tbody></table>
+
+<h2>Capacidade e cota</h2>
+<table><tbody id="cap"><tr><td>Carregando…</td></tr></tbody></table>
+
+<h2>Catálogo</h2>
+<table>
+  <thead><tr><th>Imagem</th><th>Versão</th><th>Sistema</th><th>Aplicações</th><th>SHA-256 do disco</th></tr></thead>
+  <tbody id="imagens"><tr><td colspan="5">Carregando…</td></tr></tbody>
+</table>
+
+{% if pode %}
+<h2>Solicitar desktop</h2>
+<form id="sol">
+  <label for="imagem">Imagem</label> <select id="imagem" name="imagem" required></select>
+  <label for="perfil_sel">Perfil</label> <select id="perfil_sel" name="perfil" required></select>
+  <p><button type="submit">Solicitar</button></p>
+</form>
+{% else %}
+<p><em>Perfil leitor: apenas consulta.</em></p>
+{% endif %}
+
+<h2>Instâncias {% if perfil == "administrador" %}(todas){% else %}(suas){% endif %}</h2>
+<table>
+  <thead><tr><th>Nome</th><th>Dono</th><th>Estado</th><th>Perfil atribuído</th><th>Medido</th><th>Endereço</th><th>Pronta em</th><th>Ações</th></tr></thead>
+  <tbody id="inst"><tr><td colspan="8">Carregando…</td></tr></tbody>
+</table>
+<h2>Histórico de estados</h2>
+<table>
+  <thead><tr><th>Instância</th><th>Quando</th><th>De → Para</th><th>Por</th><th>Detalhe</th></tr></thead>
+  <tbody id="hist"><tr><td colspan="5">–</td></tr></tbody>
+</table>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2 id="dlg_t"></h2>
+    <p>Servidor: <b>computador físico (VirtualBox)</b> · Serviço: <b>laboratório virtual</b></p>
+    <p id="dlg_c"></p>
+    <button value="cancel" class="sec">Cancelar</button>
+    <button value="ok">Confirmar</button>
+  </form>
+</dialog>
+<dialog id="acesso">
+  <h2>Acesso ao desktop</h2>
+  <p>Use um cliente RDP (no Windows: <b>Conexão de Área de Trabalho Remota</b>, <code>mstsc</code>; no Linux: Remmina).</p>
+  <table><tbody id="acesso_dados"></tbody></table>
+  <p><b>A senha aparece só agora</b> e não fica gravada. Se perder, gere outra.</p>
+  <form method="dialog"><button>Fechar</button></form>
+</dialog>
+
+<script>
+const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
+const res = document.getElementById('resultado');
+const dlg = document.getElementById('dlg');
+const MARCA = {disponivel: '● ', desligada: '○ ', falha: '✖ ', excluida: '○ '};
+let catalogo = false;
+function td(tr, v) { const c = document.createElement('td'); c.textContent = v == null ? '–' : v; tr.appendChild(c); return c; }
+function linha(tb, k, v) { const tr = document.createElement('tr'); const th = document.createElement('th'); th.textContent = k; tr.appendChild(th); td(tr, v); tb.appendChild(tr); }
+function novoOp() { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); }
+
+function confirmar(t, c, fn) {
+  document.getElementById('dlg_t').textContent = t;
+  document.getElementById('dlg_c').textContent = 'Consequência: ' + c;
+  dlg.returnValue = '';
+  dlg.onclose = () => { if (dlg.returnValue === 'ok') fn(); };
+  dlg.showModal();
+}
+
+async function postar(url, corpo, rotulo) {
+  res.textContent = 'Em andamento… ' + rotulo;
+  const r = await fetch(url, {method: 'POST', body: corpo, headers: {'X-CSRFToken': csrf()}, signal: AbortSignal.timeout(60000)});
+  if (r.status === 401) throw new Error('Sessão expirada');
+  if (r.status === 403) throw new Error('Sem permissão');
+  return r.json();
+}
+
+async function acao(i, a) {
+  try {
+    const d = await postar('/api/lab/' + i.id + '/' + a + '/', new FormData(), a + ' ' + i.nome);
+    if (!d.ok) { res.textContent = '✖ ' + d.erro; return; }
+    if (a === 'acesso') {
+      const tb = document.getElementById('acesso_dados'); tb.innerHTML = '';
+      linha(tb, 'Computador', d.ip + ':' + d.porta + ' (' + d.hostname + ')');
+      linha(tb, 'Usuário', d.usuario); linha(tb, 'Senha', d.senha);
+      document.getElementById('acesso').showModal();
+      res.textContent = '✔ Acesso gerado para ' + i.nome;
+    } else res.textContent = 'Em andamento… ' + a + ' ' + i.nome + ' (acompanhe o estado abaixo)';
+  } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
+  carregar();
+}
+
+function botao(cel, txt, fn, sec) { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (sec) b.className = 'sec'; b.onclick = fn; cel.appendChild(b); }
+
+async function carregar() {
+  try {
+    const r = await fetch('{% url "api_lab_info" %}', {signal: AbortSignal.timeout(20000)});
+    if (r.redirected || r.status === 401) throw new Error('Sessão expirada');
+    const d = await r.json();
+    const h = document.getElementById('host'); h.innerHTML = '';
+    if (d.host) {
+      linha(h, 'CPU (uso medido)', d.host.cpu_percent + ' % de ' + d.host.nucleos_logicos + ' núcleos lógicos');
+      linha(h, 'Memória (medida)', (d.host.memoria_total_mb - d.host.memoria_livre_mb) + ' MiB usados de ' + d.host.memoria_total_mb + ' MiB (livre ' + d.host.memoria_livre_mb + ' MiB)');
+      linha(h, 'Disco livre (pasta das instâncias)', d.host.disco_livre_mb + ' MiB');
+      linha(h, 'VirtualBox', d.virtualbox);
+      linha(h, 'Fonte / coleta', d.host.fonte + ' · ' + d.host.coletado_em);
+    } else linha(h, 'Agente', '⚠ Sem dados do host' + (d.agente_erro ? ' (' + d.agente_erro + ')' : ''));
+    document.getElementById('host_idade').textContent = d.host_desatualizado
+      ? '⚠ desatualizado' + (d.host_idade_s != null ? ' (há ' + d.host_idade_s + ' s)' : '') : '(há ' + d.host_idade_s + ' s)';
+    const c = document.getElementById('cap'); c.innerHTML = '';
+    const rv = d.capacidade.reservado;
+    linha(c, 'Reservado no host (atribuído)', rv.instancias + '/' + d.capacidade.max_ativas + ' instância(s) ativa(s) · ' + rv.cpus + '/' + d.capacidade.cpus + ' vCPU · ' + rv.memoria_mb + '/' + d.capacidade.memoria_mb + ' MiB');
+    linha(c, 'Sua cota', d.cota.usadas + '/' + d.cota.max_instancias + ' instância(s) · até ' + d.cota.max_memoria_mb + ' MiB');
+    if (!catalogo) {
+      const ti = document.getElementById('imagens'); ti.innerHTML = '';
+      d.imagens.forEach(m => { const tr = document.createElement('tr'); td(tr, m.nome); td(tr, m.versao); td(tr, m.sistema); td(tr, m.aplicacoes); td(tr, m.sha256 ? m.sha256 + '…' : '–'); ti.appendChild(tr); });
+      const si = document.getElementById('imagem'), sp = document.getElementById('perfil_sel');
+      if (si) { d.imagens.forEach(m => si.add(new Option(m.nome + ' ' + m.versao, m.codigo)));
+                d.perfis.forEach(p => sp.add(new Option(p.nome + ' — ' + p.cpus + ' vCPU / ' + p.memoria_mb + ' MiB', p.codigo))); }
+      catalogo = true;
+    }
+    const tb = document.getElementById('inst'); tb.innerHTML = '';
+    const hs = document.getElementById('hist'); hs.innerHTML = '';
+    if (!d.instancias.length) { const tr = document.createElement('tr'); td(tr, 'Nenhuma instância.').colSpan = 8; tb.appendChild(tr); }
+    d.instancias.forEach(i => {
+      const tr = document.createElement('tr');
+      td(tr, i.nome); td(tr, i.proprietario);
+      td(tr, (MARCA[i.estado] || '… ') + i.rotulo + (i.detalhe ? ' — ' + i.detalhe : ''));
+      td(tr, i.perfil + ': ' + i.cpus + ' vCPU / ' + i.memoria_mb + ' MiB');
+      const g = (i.medido || {}).convidado, hm = (i.medido || {}).host;
+      td(tr, (g ? 'no convidado: ' + g.nproc + ' CPU, ' + g.memoria_usada_mb + '/' + g.memoria_total_mb + ' MiB' : '') +
+             (hm && hm['CPU/Load/User'] ? ' · no host: CPU ' + hm['CPU/Load/User'] : '') || '–');
+      td(tr, i.ip ? i.ip + ' · ' + (i.hostname || '') : '–');
+      td(tr, i.segundos_ate_pronta != null ? i.pronta_em + ' (' + i.segundos_ate_pronta + ' s)' : '–');
+      const a = document.createElement('td');
+      if (i.pode_operar) {
+        if (i.estado === 'disponivel' && i.pode_acessar) botao(a, 'Acessar', () => confirmar('Gerar acesso a ' + i.nome + '?', 'uma senha nova será definida no desktop e a anterior deixará de valer.', () => acao(i, 'acesso')));
+        if (i.estado === 'disponivel' || i.estado === 'iniciando') botao(a, 'Desligar', () => confirmar('Desligar ' + i.nome + '?', 'a sessão remota será encerrada; o disco e os arquivos são mantidos e a reserva de CPU/memória é liberada.', () => acao(i, 'desligar')), true);
+        if (i.estado === 'desligada') botao(a, 'Iniciar', () => confirmar('Iniciar ' + i.nome + '?', 'reserva ' + i.cpus + ' vCPU / ' + i.memoria_mb + ' MiB do host e liga o desktop.', () => acao(i, 'iniciar')));
+        if (['desligada', 'disponivel', 'falha'].includes(i.estado)) botao(a, 'Excluir', () => confirmar('Excluir ' + i.nome + '?', 'a VM e o DISCO desta instância serão apagados (arquivos do usuário inclusos). A imagem-base e as demais VMs não são afetadas.', () => acao(i, 'excluir')), true);
+      }
+      if (!a.children.length) a.textContent = '–';
+      tr.appendChild(a); tb.appendChild(tr);
+      i.transicoes.forEach(t => { const r2 = document.createElement('tr'); td(r2, i.nome); td(r2, t.instante); td(r2, (t.de || '∅') + ' → ' + t.para); td(r2, t.usuario); td(r2, t.detalhe); hs.appendChild(r2); });
+    });
+  } catch (err) { res.textContent = '⚠ Estado desconhecido: ' + err.message; }
+}
+
+const sol = document.getElementById('sol');
+let opAtual = novoOp();
+if (sol) sol.addEventListener('submit', ev => {
+  ev.preventDefault();
+  const p = document.getElementById('perfil_sel');
+  confirmar('Solicitar desktop?', 'reserva ' + p.options[p.selectedIndex].text + ' no host físico e cria uma VM nova a partir da imagem-base.', async () => {
+    const f = new FormData(sol); f.append('op_id', opAtual);
+    try {
+      const d = await postar('{% url "api_lab_solicitar" %}', f, 'reservando recursos');
+      if (!d.ok) { res.textContent = '✖ ' + d.erro; opAtual = novoOp(); return; }
+      res.textContent = (d.repetida ? '⚠ Solicitação repetida: mesma instância ' : 'Em andamento… instância ') + d.nome + ' (' + d.estado + ')';
+      opAtual = novoOp();
+    } catch (e) { res.textContent = '⚠ Sem confirmação (' + e.message + '). Repetir usa o mesmo identificador e não duplica.'; }
+    carregar();
+  });
+});
+carregar();
+setInterval(carregar, 5000);
+</script>
+{% endblock %}
