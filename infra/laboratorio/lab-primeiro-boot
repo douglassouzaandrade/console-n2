@@ -1,6 +1,6 @@
 #!/bin/bash
 # Primeiro boot de cada clone: identidade propria (machine-id, hostname, chaves SSH/RDP)
-# e bloqueio das credenciais compartilhadas da imagem-base.
+# e remocao das contas de manutencao da imagem-base (credenciais compartilhadas).
 set -e
 mkdir -p /var/lib/lab-n2
 rm -f /etc/machine-id
@@ -16,6 +16,8 @@ ssh-keygen -A
 make-ssl-cert generate-default-snakeoil --force-overwrite
 rm -f /etc/xrdp/rsakeys.ini
 xrdp-keygen xrdp /etc/xrdp/rsakeys.ini >/dev/null 2>&1 || true
-passwd -l labadmin
-passwd -l root
+for u in douglas labadmin; do
+  if id "$u" >/dev/null 2>&1; then userdel -r "$u" >/dev/null 2>&1 || userdel "$u" || true; fi
+done
+passwd -l root >/dev/null 2>&1 || true
 date -Is > /var/lib/lab-n2/personalizado

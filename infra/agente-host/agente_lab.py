@@ -50,10 +50,10 @@ class Erro(Exception):
 
 def carregar_conf():
     c = configparser.ConfigParser()
-    if not c.read(CONF, encoding="utf-8"):
+    if not c.read(CONF, encoding="utf-8-sig"):
         sys.exit(f"Arquivo de configuracao nao encontrado: {CONF}")
     a = c["agente"]
-    with open(a["segredo_arquivo"], encoding="utf-8") as f:
+    with open(a["segredo_arquivo"], encoding="utf-8-sig") as f:
         segredo = f.read().strip()
     if len(segredo) < 32:
         sys.exit("Segredo muito curto (minimo 32 caracteres)")
