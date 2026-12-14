@@ -94,7 +94,7 @@ class LaboratorioTestes(TestCase):
             self.addCleanup(x.stop)
 
     def _pedir(self, user, perfil="basico", op=None):
-        return servico.solicitar(user, "operador", "debian13-xfce", perfil, op or os.urandom(16).hex(), "c" * 32)
+        return servico.solicitar(user, "operador", "lubuntu2504-lxqt", perfil, op or os.urandom(16).hex(), "c" * 32)
 
     def test_fluxo_completo_ate_disponivel_e_exclusao(self):
         inst, nova = self._pedir(self.op1)
@@ -182,7 +182,7 @@ class LaboratorioTestes(TestCase):
 
     def test_leitor_nao_solicita(self):
         self.client.force_login(self.leitor)
-        r = self.client.post("/api/lab/solicitar/", {"imagem": "debian13-xfce", "perfil": "basico",
+        r = self.client.post("/api/lab/solicitar/", {"imagem": "lubuntu2504-lxqt", "perfil": "basico",
                                                      "op_id": "b" * 32})
         self.assertEqual(r.status_code, 403)
         self.assertEqual(Instancia.objects.count(), 0)
@@ -192,7 +192,7 @@ class LaboratorioTestes(TestCase):
         self.client.force_login(self.op1)
         with mock.patch.object(servico, "inventario", return_value={
                 "dados": None, "idade_s": None, "desatualizado": True, "erro": "AgenteIndisponivel"}):
-            r = self.client.post("/api/lab/solicitar/", {"imagem": "debian13-xfce", "perfil": "basico",
+            r = self.client.post("/api/lab/solicitar/", {"imagem": "lubuntu2504-lxqt", "perfil": "basico",
                                                          "op_id": "c" * 32})
             self.assertEqual(r.status_code, 202)
             d = self.client.get("/api/lab/info/").json()

@@ -10,7 +10,7 @@ APP=~/console-n2
 PAC=~/lab-console.tar.gz
 cd "$APP"
 echo "== 1. codigo"
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain)" ] && [ ! -d laboratorio ]; then
   echo "ERRO: ha alteracoes nao commitadas em $APP; nada foi feito"; git status --short; exit 1
 fi
 tar xzf "$PAC" -C "$APP"
@@ -28,12 +28,20 @@ sudo install -m 644 chaves/lab_provisao_ed25519.pub /var/www/html/lab-n2/provisa
 curl -fsS -o /dev/null -w "publicado: HTTP %{http_code} em 192.168.56.10\n" http://192.168.56.10/lab-n2/base-setup.sh
 
 echo "== 3. nginx tambem em 192.168.56.10:8443"
-CONF=$(grep -l "listen 192.168.100.10:8443" /etc/nginx/sites-enabled/* | head -n 1)
+CONF=$(grep -rl --include="*" "listen 192.168.100.10:8443" /etc/nginx/conf.d /etc/nginx/sites-enabled /etc/nginx/sites-available 2>/dev/null | head -n 1)
+[ -n "$CONF" ] || { echo "ERRO: configuracao do nginx com 192.168.100.10:8443 nao encontrada"; exit 1; }
+echo "nginx: $CONF"
 if ! grep -q "192.168.56.10:8443" "$CONF"; then
   sudo cp "$CONF" "/var/backups/$(basename "$CONF").$(date +%Y%m%d%H%M%S)"
   sudo sed -i '0,/listen 192.168.100.10:8443\(.*\);/s//listen 192.168.100.10:8443\1;\n    listen 192.168.56.10:8443\1;/' "$CONF"
 fi
 sudo nginx -t && sudo systemctl reload nginx
+
+echo "== 3b. NTP do Debian tambem para a rede host-only (desktops do laboratorio)"
+if [ -f /etc/chrony/conf.d/lab-n2.conf ] && ! grep -q "192.168.56.0/24" /etc/chrony/conf.d/lab-n2.conf; then
+  echo "allow 192.168.56.0/24" | sudo tee -a /etc/chrony/conf.d/lab-n2.conf >/dev/null
+  sudo systemctl restart chrony
+fi
 
 echo "== 4. banco, testes e reinicio"
 PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
@@ -43,6 +51,6 @@ sudo systemctl restart console-n2
 sleep 4
 curl -sk -o /dev/null -w "console: HTTP %{http_code} em https://192.168.56.10:8443/laboratorio/\n" https://192.168.56.10:8443/laboratorio/
 git add -A
-git commit -q -m "Laboratorio virtual: agente do host, provisionador, modulo no console e imagem-base"
+git commit -q -m "${MSG:-Laboratorio virtual: agente do host, provisionador, modulo no console e imagem-base}" || echo "(nada novo para commit)"
 git log -1 --oneline
 echo "== FIM"
