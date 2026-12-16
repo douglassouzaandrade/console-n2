@@ -20,7 +20,8 @@ RESERVADOS = {"root", "labadmin", "provisor", "xrdp", "daemon", "bin", "sys", "n
 
 
 INFO_SEM_SUDO = ("export LC_ALL=C; hostname; nproc; free -m | awk '/^Mem:/{print $2, $3}'; "
-                 "systemctl is-active xrdp || true; head -c 60 /etc/lab-n2-imagem 2>/dev/null; echo")
+                 "echo \"$(systemctl is-active xrdp 2>/dev/null)\"; head -c 60 /etc/lab-n2-imagem 2>/dev/null; echo; "
+                 "(. /etc/os-release && echo \"$PRETTY_NAME\")")
 
 
 class ConvidadoErro(Exception):
@@ -87,7 +88,8 @@ def informacoes(ip, impressao):
             total, usada = (linhas[2].split() + ["0", "0"])[:2]
             d = {"hostname": linhas[0], "nproc": int(linhas[1]),
                  "memoria_total_mb": int(total), "memoria_usada_mb": int(usada),
-                 "xrdp": linhas[3], "imagem": linhas[4][:60]}
+                 "xrdp": linhas[3], "imagem": linhas[4][:60],
+                 "sistema": linhas[5][:80] if len(linhas) > 5 else ""}
         d["impressao"] = visto
         return d
     finally:

@@ -35,6 +35,11 @@ if ! grep -q "192.168.56.10:8443" "$CONF"; then
   sudo cp "$CONF" "/var/backups/$(basename "$CONF").$(date +%Y%m%d%H%M%S)"
   sudo sed -i '0,/listen 192.168.100.10:8443\(.*\);/s//listen 192.168.100.10:8443\1;\n    listen 192.168.56.10:8443\1;/' "$CONF"
 fi
+if ! grep -q "error_page 497" "$CONF"; then
+  # http:// na porta 8443 (erro 497 do nginx) vira redirecionamento para https://
+  sudo sed -i '0,/listen 192.168.100.10:8443\(.*\);/s//listen 192.168.100.10:8443\1;\n    error_page 497 =301 https:\/\/$host:$server_port$request_uri;/' "$CONF"
+fi
+grep -n "listen\|error_page 497" "$CONF" | head -n 8
 sudo nginx -t && sudo systemctl reload nginx
 
 echo "== 3b. NTP do Debian tambem para a rede host-only (desktops do laboratorio)"
@@ -50,6 +55,13 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now lab-relogio-host.timer
 sudo systemctl start lab-relogio-host.service
 journalctl -u lab-relogio-host.service -n 1 --no-pager -o cat
+
+echo "== 3d. impressao digital do disco da imagem-base (calculada no Windows)"
+if [ -f ~/base-sha256.txt ]; then
+  read -r SHA MB < <(tr -d "\r" < ~/base-sha256.txt)
+  PY0=.venv/bin/python; [ -x "$PY0" ] || PY0=python3
+  "$PY0" manage.py shell -c "from laboratorio.models import Imagem as I; n=I.objects.filter(vm_base='BASE-LINUX-v1').update(sha256_disco='$SHA'.lower()[:64], disco_mb=int('$MB')); print('imagem atualizada:', n, '$SHA'[:16], '$MB MB')"
+fi
 
 echo "== 4. banco, testes e reinicio"
 PY=.venv/bin/python; [ -x "$PY" ] || PY=python3

@@ -249,6 +249,22 @@ def rodada():
         return 0
 
 
+def _catalogo_pelo_convidado(inst, sistema):
+    """O catalogo mostra o sistema que o desktop realmente roda (lido de /etc/os-release)."""
+    m = re.search(r"(\d+\.\d+)", sistema or "")
+    if not m:
+        return
+    img = inst.imagem
+    novo_sistema = f"{sistema} · LXQt + xrdp"[:120]
+    novo_nome = f"Lubuntu {m.group(1)}{' LTS' if 'LTS' in sistema else ''} Desktop"[:80]
+    if (img.sistema, img.nome) == (novo_sistema, novo_nome):
+        return
+    antes = img.sistema
+    img.sistema, img.nome = novo_sistema, novo_nome
+    img.save(update_fields=["sistema", "nome"])
+    _evento(inst, "sistema", "", "atualizar catalogo", "ok", f"{antes} -> {novo_sistema}"[:200])
+
+
 def _falhar(inst, motivo, limpar):
     mudar(inst, "falha", motivo, limpeza_pendente=limpar)
 
@@ -330,7 +346,9 @@ def _passo(inst):
         agora = timezone.now()
         inst.medido = {**inst.medido, "convidado": {
             "nproc": info.get("nproc"), "memoria_total_mb": info.get("memoria_total_mb"),
-            "memoria_usada_mb": info.get("memoria_usada_mb"), "coletado_em": agora.isoformat()}}
+            "memoria_usada_mb": info.get("memoria_usada_mb"), "sistema": info.get("sistema", ""),
+            "coletado_em": agora.isoformat()}}
+        _catalogo_pelo_convidado(inst, info.get("sistema", ""))
         mudar(inst, "disponivel",
               f"Desktop verificado: RDP 3389 aberto, xrdp ativo, hostname {info.get('hostname')}",
               ip=ip, hostname=str(info.get("hostname", ""))[:40], pronta_em=agora,
