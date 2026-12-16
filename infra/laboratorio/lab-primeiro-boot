@@ -30,3 +30,6 @@ for u in douglas labadmin; do
 done
 passwd -l root >/dev/null 2>&1 || true
 date -Is > /var/lib/lab-n2/personalizado
+# garante o SSH com as chaves novas (falhas anteriores do socket sao limpas)
+systemctl reset-failed ssh.socket ssh.service >/dev/null 2>&1 || true
+systemctl --no-block restart ssh.socket >/dev/null 2>&1 || true
