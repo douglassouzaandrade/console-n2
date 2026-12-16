@@ -88,7 +88,8 @@ class LaboratorioTestes(TestCase):
               mock.patch("laboratorio.convidado.definir_usuario", return_value="IMPRESSAO"),
               mock.patch("laboratorio.convidado.informacoes", return_value={
                   "hostname": "lab-abc123", "nproc": 1, "memoria_total_mb": 700,
-                  "memoria_usada_mb": 300, "xrdp": "active"})]
+                  "memoria_usada_mb": 300, "xrdp": "active",
+                  "sistema": "Ubuntu 26.04.1 LTS"})]
         for x in p:
             x.start()
             self.addCleanup(x.stop)
@@ -100,6 +101,9 @@ class LaboratorioTestes(TestCase):
         inst, nova = self._pedir(self.op1)
         self.assertTrue(nova)
         self.assertTrue(_rodar_ate("disponivel"))
+        img = Instancia.objects.get(pk=inst.pk).imagem
+        self.assertEqual(img.nome, "Lubuntu 26.04 LTS Desktop")      # catalogo pelo /etc/os-release
+        self.assertTrue(img.sistema.startswith("Ubuntu 26.04.1 LTS"))
         inst.refresh_from_db()
         self.assertEqual(inst.ip, "192.168.56.101")
         self.assertEqual(inst.usuario_desktop, "operador1")

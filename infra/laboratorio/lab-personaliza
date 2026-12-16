@@ -7,9 +7,10 @@ export LC_ALL=C   # free em pt_BR imprime "Mem.:"
 case "${1:-}" in
   info)
     read -r _ total usada _ < <(free -m | awk '/^Mem:/{print $1, $2, $3, $4}')
-    printf '{"hostname":"%s","nproc":%d,"memoria_total_mb":%d,"memoria_usada_mb":%d,"xrdp":"%s","imagem":"%s"}\n' \
+    printf '{"hostname":"%s","nproc":%d,"memoria_total_mb":%d,"memoria_usada_mb":%d,"xrdp":"%s","imagem":"%s","sistema":"%s"}\n' \
       "$(hostname)" "$(nproc)" "$total" "$usada" "$(systemctl is-active xrdp || true)" \
-      "$(head -c 60 /etc/lab-n2-imagem 2>/dev/null | tr -d '"\n')"
+      "$(head -c 60 /etc/lab-n2-imagem 2>/dev/null | tr -d '"\n')" \
+      "$(. /etc/os-release && printf '%s' "$PRETTY_NAME" | tr -d '"')"
     ;;
   usuario)
     login="${2:-}"
