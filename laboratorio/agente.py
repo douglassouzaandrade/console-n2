@@ -12,6 +12,7 @@ import secrets
 import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 URL = os.environ.get("LAB_AGENTE_URL", "http://192.168.56.1:8770")
@@ -38,6 +39,19 @@ def _segredo():
     return s.encode()
 
 
+def _conectavel():
+    """Sem conexao TCP nada foi enviado: e indisponibilidade, nao resultado desconhecido.
+
+    Com o agente parado o firewall do Windows descarta o SYN (o cliente so ve timeout);
+    testar a conexao antes separa "agente fora do ar" de "pedido enviado e sem resposta".
+    """
+    u = urllib.parse.urlsplit(URL)
+    try:
+        socket.create_connection((u.hostname, u.port or 80), timeout=4).close()
+    except OSError as e:
+        raise AgenteIndisponivel(f"sem conexao com {u.hostname}:{u.port} ({e.__class__.__name__})")
+
+
 def chamar(metodo, caminho, dados=None, timeout=20):
     corpo = json.dumps(dados).encode() if dados is not None else b""
     ts, nonce = str(int(time.time())), secrets.token_hex(16)
@@ -45,6 +59,7 @@ def chamar(metodo, caminho, dados=None, timeout=20):
     req = urllib.request.Request(URL + caminho, data=corpo or None, method=metodo, headers={
         "Content-Type": "application/json", "X-Lab-Ts": ts, "X-Lab-Nonce": nonce,
         "X-Lab-Assinatura": hmac.new(_segredo(), msg, hashlib.sha256).hexdigest()})
+    _conectavel()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"{}")
