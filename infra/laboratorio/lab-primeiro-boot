@@ -5,7 +5,16 @@ set -e
 mkdir -p /var/lib/lab-n2
 rm -f /etc/machine-id
 systemd-machine-id-setup
-mac=$(tr -d ':' < /sys/class/net/enp0s3/address)
+# placa de rede: espera o udev nomear (no inicio do boot a enp0s3 pode ainda nao existir)
+mac=""
+for _ in $(seq 1 30); do
+  for d in /sys/class/net/*; do
+    [ "$(basename "$d")" = lo ] && continue
+    mac=$(tr -d ':' < "$d/address" 2>/dev/null) && [ -n "$mac" ] && break 2
+  done
+  sleep 1
+done
+[ -n "$mac" ] || mac=$(head -c 3 /dev/urandom | od -An -tx1 | tr -d ' \n')
 nome="lab-${mac: -6}"
 echo "$nome" > /etc/hostname
 hostname "$nome"

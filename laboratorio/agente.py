@@ -53,6 +53,8 @@ def chamar(metodo, caminho, dados=None, timeout=20):
             d = json.loads(e.read() or b"{}")
         except ValueError:
             d = {}
+        if e.code == 401:  # relogio fora de sincronia ou segredo divergente: tratar como indisponivel
+            raise AgenteIndisponivel("Agente recusou a autenticacao: " + d.get("mensagem", "401"))
         raise AgenteErro(e.code, d.get("erro", "http"), d.get("mensagem", str(e)))
     except urllib.error.URLError as e:
         if isinstance(e.reason, (socket.timeout, TimeoutError)):

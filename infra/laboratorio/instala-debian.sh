@@ -51,6 +51,6 @@ sudo systemctl restart console-n2
 sleep 4
 curl -sk -o /dev/null -w "console: HTTP %{http_code} em https://192.168.56.10:8443/laboratorio/\n" https://192.168.56.10:8443/laboratorio/
 git add -A
-git commit -q -m "${MSG:-Laboratorio virtual: agente do host, provisionador, modulo no console e imagem-base}" || echo "(nada novo para commit)"
+git commit -q -m "${MSG:-Laboratorio: primeiro boot espera a placa de rede; 401 do agente tratado como indisponivel}" || echo "(nada novo para commit)"
 git log -1 --oneline
 echo "== FIM"
