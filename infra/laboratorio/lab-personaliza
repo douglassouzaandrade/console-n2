@@ -3,6 +3,7 @@
 #   lab-personaliza info              -> JSON com hostname, nproc, memoria e estado do xrdp
 #   lab-personaliza usuario <login>   -> cria/atualiza o usuario do desktop; senha pela entrada padrao
 set -euo pipefail
+export LC_ALL=C   # free em pt_BR imprime "Mem.:"
 case "${1:-}" in
   info)
     read -r _ total usada _ < <(free -m | awk '/^Mem:/{print $1, $2, $3, $4}')

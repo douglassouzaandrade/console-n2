@@ -19,6 +19,10 @@ RE_LOGIN = re.compile(r"^[a-z][a-z0-9]{0,15}$")
 RESERVADOS = {"root", "labadmin", "provisor", "xrdp", "daemon", "bin", "sys", "nobody"}
 
 
+INFO_SEM_SUDO = ("export LC_ALL=C; hostname; nproc; free -m | awk '/^Mem:/{print $2, $3}'; "
+                 "systemctl is-active xrdp || true; head -c 60 /etc/lab-n2-imagem 2>/dev/null; echo")
+
+
 class ConvidadoErro(Exception):
     pass
 
@@ -51,10 +55,10 @@ def _conectar(ip, impressao_esperada):
     return t, visto
 
 
-def _exec(t, args, entrada=None):
+def _exec(t, args, entrada=None, comando=None):
     c = t.open_session(timeout=20)
     c.settimeout(60)
-    c.exec_command("sudo -n /usr/local/sbin/lab-personaliza " + " ".join(args))
+    c.exec_command(comando or ("sudo -n /usr/local/sbin/lab-personaliza " + " ".join(args)))
     if entrada is not None:
         c.sendall(entrada.encode())
         c.shutdown_write()
@@ -69,9 +73,21 @@ def informacoes(ip, impressao):
     t, visto = _conectar(ip, impressao)
     try:
         codigo, saida = _exec(t, ["info"])
-        if codigo != 0:
-            raise ConvidadoErro("lab-personaliza info falhou")
-        d = json.loads(saida)
+        try:
+            d = json.loads(saida) if codigo == 0 else None
+        except ValueError:
+            d = None
+        if d is None:
+            # imagem v1: "info" quebra com locale pt_BR (free imprime "Mem.:");
+            # le os mesmos dados sem privilegio (nada aqui exige root)
+            codigo, saida = _exec(t, None, comando=INFO_SEM_SUDO)
+            linhas = saida.splitlines()
+            if codigo != 0 or len(linhas) < 5:
+                raise ConvidadoErro("lab-personaliza info falhou")
+            total, usada = (linhas[2].split() + ["0", "0"])[:2]
+            d = {"hostname": linhas[0], "nproc": int(linhas[1]),
+                 "memoria_total_mb": int(total), "memoria_usada_mb": int(usada),
+                 "xrdp": linhas[3], "imagem": linhas[4][:60]}
         d["impressao"] = visto
         return d
     finally:

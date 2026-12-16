@@ -1,8 +1,10 @@
 [Unit]
 Description=Laboratorio N2: identidade propria do clone no primeiro boot
 After=local-fs.target systemd-udevd.service
+# Nao ordenar antes do ssh.socket: com as dependencias padrao isso cria um ciclo
+# (ssh.socket < sockets.target < basic.target < esta unidade) e o systemd descarta o socket.
 Wants=systemd-udevd.service
-Before=ssh.socket ssh.service xrdp.service networking.service NetworkManager.service
+Before=ssh.service xrdp.service networking.service NetworkManager.service
 ConditionPathExists=!/var/lib/lab-n2/personalizado
 
 [Service]
