@@ -202,6 +202,11 @@ def _validar_instancia(nome):
     if not RE_NOME.match(nome or ""):
         raise Erro(400, "nome_invalido", "Nome de instancia invalido")
     info = info_vm(nome)
+    for _ in range(3):              # showvminfo falha por instantes enquanto a VM abre sessao (startvm)
+        if info is not None:
+            break
+        time.sleep(1)
+        info = info_vm(nome)
     if info is None:
         raise Erro(404, "nao_encontrada", "Instancia nao registrada no VirtualBox")
     if not eh_do_projeto(nome, info):
