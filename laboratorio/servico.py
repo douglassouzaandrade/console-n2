@@ -266,6 +266,15 @@ def _limpar(inst):
     _evento(inst, "sistema", "", "limpeza de provisionamento", "ok", "clone parcial removido")
 
 
+def _consultar_confirmado(nome):
+    """Consulta a VM; se o host disser que ela nao existe, confirma de novo antes de concluir."""
+    vm = agente.consultar(nome)
+    if vm is None:
+        time.sleep(3)
+        vm = agente.consultar(nome)
+    return vm
+
+
 def _passo(inst):
     e = inst.estado
     if e == "solicitada":
@@ -288,7 +297,7 @@ def _passo(inst):
         return 0
 
     if e == "iniciando":
-        vm = agente.consultar(inst.nome)
+        vm = _consultar_confirmado(inst.nome)
         if vm is None:
             _falhar(inst, "A VM nao esta mais registrada no host", limpar=False)
             return 0
@@ -326,7 +335,7 @@ def _passo(inst):
         return 0
 
     if e == "desligando":
-        vm = agente.consultar(inst.nome)
+        vm = _consultar_confirmado(inst.nome)
         if vm is None:
             _falhar(inst, "A VM nao esta mais registrada no host", limpar=False)
             return 0
