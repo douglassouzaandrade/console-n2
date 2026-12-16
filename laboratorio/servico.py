@@ -239,6 +239,9 @@ def rodada():
         _anotar(inst, f"Aguardando o agente do host ({e})")
         return 10
     except agente.ResultadoDesconhecido:
+        if _desde(inst) > ESPERA_AGENTE:
+            _falhar(inst, "Agente sem resposta por mais de 10 min", limpar=inst.estado != "solicitada")
+            return 0
         _anotar(inst, "Resultado desconhecido (timeout); reconciliando com o host antes de repetir")
         return 5
     except convidado.ConvidadoErro as e:

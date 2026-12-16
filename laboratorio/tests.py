@@ -239,3 +239,18 @@ class AgenteAssinaturaTestes(TestCase):
         for ruim in ("BASE-LINUX-v1", "Debian", "LAB-x-a1b2c3;rm", "LAB-../x-a1b2c3", "lab-x-a1b2c3"):
             self.assertIsNone(self.ag.RE_NOME.match(ruim))
         self.assertIsNone(self.ag.RE_MAC.match("0800271234"))
+
+
+class AgenteForaDoArTestes(TestCase):
+    def test_sem_conexao_e_indisponivel_e_nada_e_enviado(self):
+        """Agente parado (porta fechada) -> AgenteIndisponivel, nunca ResultadoDesconhecido."""
+        import socket as so
+        s = so.socket()
+        s.bind(("127.0.0.1", 0))
+        porta = s.getsockname()[1]
+        s.close()                                   # porta livre e sem ninguem escutando
+        with mock.patch.object(agente, "URL", f"http://127.0.0.1:{porta}"), \
+                mock.patch.object(agente.urllib.request, "urlopen") as urlopen:
+            with self.assertRaises(agente.AgenteIndisponivel):
+                agente.chamar("POST", "/v1/instancias/x/desligar", {})
+            urlopen.assert_not_called()
