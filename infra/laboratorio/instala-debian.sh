@@ -43,6 +43,14 @@ if [ -f /etc/chrony/conf.d/lab-n2.conf ] && ! grep -q "192.168.56.0/24" /etc/chr
   sudo systemctl restart chrony
 fi
 
+echo "== 3c. relogio do Debian pela hora do host (volta de estado salvo)"
+sudo install -m 755 infra/laboratorio/lab-relogio-host /usr/local/sbin/lab-relogio-host
+sudo install -m 644 infra/laboratorio/lab-relogio-host.service infra/laboratorio/lab-relogio-host.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now lab-relogio-host.timer
+sudo systemctl start lab-relogio-host.service
+journalctl -u lab-relogio-host.service -n 1 --no-pager -o cat
+
 echo "== 4. banco, testes e reinicio"
 PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
 "$PY" manage.py migrate --noinput | tail -n 4

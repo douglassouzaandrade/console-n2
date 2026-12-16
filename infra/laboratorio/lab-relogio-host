@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+"""Acerta o relogio do Debian pela hora do host fisico (cabecalho Date do agente).
+
+Por que: quando a VM do console volta de "estado salvo", o relogio fica parado no
+momento em que foi salva e o chrony nem sempre alcanca a fonte externa. Com o
+relogio errado o agente recusa as assinaturas HMAC (janela de +-60 s) e o
+laboratorio para. O agente sempre responde com o cabecalho HTTP Date, mesmo
+recusando o pedido (401/404), entao a resposta basta como referencia de hora.
+So corrige se a diferenca passar de LIMITE segundos; nao envia nenhum segredo.
+"""
+import email.utils
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+URL = "http://192.168.56.1:8770/v1/relogio"
+LIMITE = 5
+
+
+def hora_do_host():
+    t0 = time.time()
+    try:
+        r = urllib.request.urlopen(URL, timeout=5)
+        cab = r.headers
+    except urllib.error.HTTPError as e:
+        cab = e.headers
+    t1 = time.time()
+    data = cab.get("Date") if cab else None
+    if not data:
+        raise RuntimeError("resposta sem cabecalho Date")
+    # Date tem resolucao de 1 s; usa o meio da ida e volta
+    return email.utils.parsedate_to_datetime(data).timestamp() + 0.5, (t0 + t1) / 2
+
+
+def main():
+    try:
+        host, local = hora_do_host()
+    except Exception as e:  # agente fora do ar: nada a fazer agora
+        print(f"host indisponivel ({e}); relogio nao alterado")
+        return 0
+    delta = host - local
+    if abs(delta) < LIMITE:
+        print(f"relogio ok (diferenca {delta:+.1f} s)")
+        return 0
+    subprocess.run(["date", "-s", "@%d" % round(time.time() + delta)], check=True,
+                   stdout=subprocess.DEVNULL)
+    print(f"relogio corrigido pela hora do host: diferenca era {delta:+.0f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
