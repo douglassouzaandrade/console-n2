@@ -1,7 +1,8 @@
 [Unit]
 Description=Laboratorio N2: identidade propria do clone no primeiro boot
-After=local-fs.target
-Before=ssh.service xrdp.service networking.service NetworkManager.service
+After=local-fs.target systemd-udevd.service
+Wants=systemd-udevd.service
+Before=ssh.socket ssh.service xrdp.service networking.service NetworkManager.service
 ConditionPathExists=!/var/lib/lab-n2/personalizado
 
 [Service]
