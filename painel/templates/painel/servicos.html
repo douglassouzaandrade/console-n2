@@ -28,7 +28,7 @@ const ACOES = {
   start:   ['Iniciar',   'O serviço será iniciado e ficará disponível aos clientes.'],
   stop:    ['Parar',     'O serviço ficará INDISPONÍVEL até ser iniciado de novo.'],
   restart: ['Reiniciar', 'O serviço será encerrado e iniciado de novo; haverá uma interrupção breve.']};
-const CONTROLAVEIS = ['apache2', 'vsftpd', 'postfix', 'dovecot'];
+const CONTROLAVEIS = ['apache2', 'vsftpd', 'postfix', 'dovecot', 'named'];
 const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
 const dlg = document.getElementById('dlg');
 const res = document.getElementById('resultado');

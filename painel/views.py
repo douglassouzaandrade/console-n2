@@ -1,6 +1,7 @@
 from .operacoes import registrar_operacao, listar as _listar_ops
 from django.shortcuts import render
 from .permissoes import requer_perfil, perfil_do_usuario
+from django.utils.timezone import localtime as _tz_local
 
 @requer_perfil("administrador", "operador", "leitor")
 def visao_geral(request):
@@ -373,7 +374,7 @@ def api_config_info(request):
             "min": mn, "max": mx, "atual": estados.get(srv),
             "historico": [{"versao": h.versao, "de": h.valor_anterior,
                            "para": h.valor_novo, "usuario": h.usuario,
-                           "instante": h.instante.strftime("%d/%m %H:%M:%S")}
+                           "instante": _tz_local(h.instante).strftime("%d/%m %H:%M:%S")}
                           for h in hist]})
     return JsonResponse({"ok": True, "itens": itens})
 
@@ -502,7 +503,7 @@ def api_dns_info(request):
         "registros": registros,
         "historico": [
             {"versao": h.versao, "acao": h.acao, "descricao": h.descricao,
-             "usuario": h.usuario, "instante": h.instante.strftime("%d/%m %H:%M:%S")}
+             "usuario": h.usuario, "instante": _tz_local(h.instante).strftime("%d/%m %H:%M:%S")}
             for h in hist
         ],
     })
