@@ -62,6 +62,7 @@ Acesse `https://192.168.100.10:8443/`. O procedimento completo, com os pré-requ
 4. [Implementação e configuração](docs/04-implementacao.md)
 5. [Testes e resultados](docs/05-testes.md)
 6. [Implantação e operação](docs/06-implantacao-operacao.md)
+7. [Roteiro da demonstração (10 min)](docs/07-roteiro-demonstracao.md)
 - Decisões: [`docs/adr/`](docs/adr/) (ADR-001 a 005)
 - Serviço exclusivo: [`docs/servico24/registro.md`](docs/servico24/registro.md)
 
