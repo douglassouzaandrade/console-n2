@@ -409,8 +409,10 @@ def api_config_aplicar(request):
         antes = sshmod.configuracao("show", servico)["saida"]
         r = sshmod.configuracao("apply", servico, valor)
         if r["codigo"] == 3:
-            _evento_config(request, servico, "falha", f"{param}: {antes} -> {valor} recusada na validacao")
-            return JsonResponse({"ok": False, "erro":
+            motivo = r.get("erro") if servico == "ssh" and r.get("confirmado") is False else None
+            _evento_config(request, servico, "falha",
+                           f"{param}: {antes} -> {valor} " + ("sem confirmacao de nova conexao" if motivo else "recusada na validacao"))
+            return JsonResponse({"ok": False, "erro": motivo or
                 "Validacao falhou: a versao valida anterior foi preservada"})
         if r["codigo"] != 0:
             _evento_config(request, servico, "falha", f"{param}: {antes} -> {valor} erro do servidor")

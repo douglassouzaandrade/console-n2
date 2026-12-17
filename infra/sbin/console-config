@@ -7,6 +7,7 @@ case "$srv" in
   vsftpd)  ARQ=/etc/vsftpd.conf;                    MIN=1;       MAX=20 ;;
   postfix) ARQ=/etc/postfix/main.cf;                MIN=1000000; MAX=50000000 ;;
   dovecot) ARQ=/etc/dovecot/conf.d/98-console.conf; MIN=1;       MAX=50 ;;
+  ssh)     ARQ=/etc/ssh/sshd_config.d/00-console.conf; MIN=1;     MAX=10 ;;
   *) echo "servico invalido" >&2; exit 2 ;;
 esac
 
@@ -15,7 +16,18 @@ atual() {
     vsftpd)  v=$(grep -E '^max_per_ip=' "$ARQ" | tail -n1 | cut -d= -f2 || true); echo "${v:-0}" ;;
     postfix) /usr/sbin/postconf -h message_size_limit ;;
     dovecot) /usr/bin/doveconf -h mail_max_userip_connections ;;
+    ssh)     /usr/sbin/sshd -T 2>/dev/null | awk '$1=="maxauthtries"{print $2}' ;;
   esac
+}
+
+# SSH: alteracao so vale se uma NOVA conexao for confirmada pelo console (acao "confirm").
+# Ate la fica armado um timer do systemd que volta a versao anterior sozinho.
+CONFIRMA=console-ssh-confirma
+armar_rollback() {   # $1 = versao a restaurar se ninguem confirmar
+  /usr/bin/systemctl stop "$CONFIRMA.timer" "$CONFIRMA.service" >/dev/null 2>&1 || true
+  /usr/bin/systemctl reset-failed "$CONFIRMA.timer" "$CONFIRMA.service" >/dev/null 2>&1 || true
+  /usr/bin/systemd-run --quiet --unit="$CONFIRMA" --on-active=90 \
+    --description="Console: rollback do SSH sem confirmacao" /usr/local/sbin/console-config rollback ssh "$1"
 }
 
 recarregar() {
@@ -23,6 +35,7 @@ recarregar() {
     vsftpd)  /usr/bin/systemctl restart vsftpd; sleep 1; /usr/bin/systemctl is-active --quiet vsftpd ;;
     postfix) /usr/sbin/postfix check && /usr/bin/systemctl reload postfix ;;
     dovecot) /usr/bin/doveconf -n >/dev/null 2>&1 && /usr/bin/systemctl reload dovecot ;;
+    ssh)     /usr/sbin/sshd -t && /usr/bin/systemctl reload ssh && sleep 1 && /usr/bin/systemctl is-active --quiet ssh ;;
   esac
 }
 
@@ -47,11 +60,13 @@ case "$acao" in
         else echo "max_per_ip=$n" >> "$ARQ"; fi ;;
       postfix) /usr/sbin/postconf -e "message_size_limit=$n" ;;
       dovecot) echo "mail_max_userip_connections = $n" > "$ARQ" ;;
+      ssh)     printf '# gerenciado pelo console (versao %s)\nMaxAuthTries %s\n' "$ts" "$n" > "$ARQ" ;;
     esac
     if ! recarregar; then
       cp -a "$VERS/$srv/$ts" "$ARQ"; recarregar || true
       echo "validacao falhou; versao anterior restaurada" >&2; exit 3
     fi
+    [ "$srv" = ssh ] && armar_rollback "$ts"
     echo "versao=$ts" ;;
   restore)
     [[ "$arg" =~ ^[0-9]{14}$ ]] || { echo "versao invalida" >&2; exit 2; }
@@ -63,6 +78,18 @@ case "$acao" in
       cp -a "$VERS/$srv/$ts" "$ARQ"; recarregar || true
       echo "restauracao falhou; estado anterior mantido" >&2; exit 3
     fi
+    [ "$srv" = ssh ] && armar_rollback "$ts"
     echo "restaurada=$arg" ;;
+  confirm)
+    [ "$srv" = ssh ] || { echo "so para ssh" >&2; exit 2; }
+    /usr/bin/systemctl stop "$CONFIRMA.timer" >/dev/null 2>&1 || true
+    echo "confirmada" ;;
+  rollback)
+    # chamado pelo timer (root), nunca pelo painel: volta o arquivo guardado antes da alteracao
+    [ "$srv" = ssh ] && [[ "$arg" =~ ^[0-9]{14}$ ]] && [ -f "$VERS/$srv/$arg" ] || exit 2
+    cp -a "$VERS/$srv/$arg" "$ARQ"
+    recarregar || /usr/bin/systemctl restart ssh
+    logger -t console-config "SSH sem confirmacao: versao $arg restaurada automaticamente"
+    echo "rollback=$arg" ;;
   *) echo "acao invalida" >&2; exit 2 ;;
 esac

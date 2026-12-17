@@ -87,7 +87,7 @@ def consultar_logs(servico, linhas):
 
 
 ACOES_SERVICO = ("start", "stop", "restart")
-SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot", "named")
+SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot", "named", "ssh")
 
 
 def executar_servico(acao, servico):
@@ -103,7 +103,7 @@ def executar_servico(acao, servico):
 
 
 ACOES_SERVICO = ("start", "stop", "restart")
-SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot", "named")
+SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot", "named", "ssh")
 
 
 def executar_servico(acao, servico):
@@ -123,6 +123,7 @@ CONFIG = {
     "vsftpd": ("max_per_ip", 1, 20, "Conexões FTP por IP"),
     "postfix": ("message_size_limit", 1000000, 50000000, "Tamanho máximo de mensagem (bytes)"),
     "dovecot": ("mail_max_userip_connections", 1, 50, "Conexões IMAP por usuário e IP"),
+    "ssh": ("MaxAuthTries", 1, 10, "Tentativas de autenticação SSH por conexão"),
 }
 
 
@@ -137,9 +138,32 @@ def configuracao(acao, servico, arg=""):
     try:
         codigo, saida, erro = _exec(
             t, f"sudo -n /usr/local/sbin/console-config {acao} {servico} {arg}".strip())
-        return {"codigo": codigo, "saida": saida, "erro": erro}
     finally:
         t.close()
+    r = {"codigo": codigo, "saida": saida, "erro": erro}
+    if servico == "ssh" and acao in ("apply", "restore") and codigo == 0:
+        r.update(_confirmar_ssh())
+    return r
+
+
+def _confirmar_ssh():
+    """Depois de mudar o sshd: so confirma se uma NOVA conexao (chave + identidade) funcionar.
+
+    Sem confirmacao, o timer armado pelo console-config restaura a versao anterior em 90 s,
+    sem depender deste processo nem do canal SSH.
+    """
+    try:
+        t2 = _conectar()
+        try:
+            c, out, _ = _exec(t2, "sudo -n /usr/local/sbin/console-config confirm ssh")
+        finally:
+            t2.close()
+        if c == 0 and "confirmada" in out:
+            return {"confirmado": True}
+    except Exception:
+        pass
+    return {"confirmado": False, "codigo": 3,
+            "erro": "Nova conexao SSH nao confirmada; rollback automatico em ate 90 s"}
 
 
 def configuracao_estado():
