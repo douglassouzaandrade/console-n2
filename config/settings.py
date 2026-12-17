@@ -19,11 +19,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-y+bc__*-l#3#*e=%r*u_!!!@gay9^i313w9f@*6h3r@q(&bqt='
+# Le .env simples (chave=valor), sem dependencias extras. Fica fora do Git.
+import os as _os
+_env = BASE_DIR / ".env"
+if _env.exists():
+    for _l in _env.read_text().splitlines():
+        if "=" in _l and not _l.startswith("#"):
+            _k, _v = _l.split("=", 1)
+            _os.environ.setdefault(_k.strip(), _v.strip())
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Segredo so no .env (DJANGO_SECRET_KEY). A chave antiga que ficou no historico do Git
+# foi substituida; sem a variavel (ex.: testes locais) usa uma chave aleatoria por processo.
+SECRET_KEY = _os.environ.get("DJANGO_SECRET_KEY") or __import__("secrets").token_urlsafe(50)
+
+# Producao: DEBUG desligado (paginas de erro genericas). DJANGO_DEBUG=1 so para depurar.
+DEBUG = _os.environ.get("DJANGO_DEBUG", "0") == "1"
 
 ALLOWED_HOSTS = ["192.168.100.10", "192.168.56.10", "site.empresa.test", "console.empresa.test", "localhost"]
 
@@ -117,6 +127,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# Com DEBUG=False os estaticos saem pelo nginx a partir daqui (manage.py collectstatic)
+STATIC_ROOT = _os.environ.get("STATIC_ROOT", "/var/www/console-static")
 
 
 # Email
@@ -131,21 +143,6 @@ MAILERS = {
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "visao_geral"
 LOGOUT_REDIRECT_URL = "login"
-SESSION_COOKIE_AGE = 1800
-
-LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "visao_geral"
-LOGOUT_REDIRECT_URL = "login"
-SESSION_COOKIE_AGE = 1800
-
-# Le .env simples (chave=valor), sem dependencias extras
-import os as _os
-_env = BASE_DIR / ".env"
-if _env.exists():
-    for _l in _env.read_text().splitlines():
-        if "=" in _l and not _l.startswith("#"):
-            _k, _v = _l.split("=", 1)
-            _os.environ.setdefault(_k.strip(), _v.strip())
 
 # --- Seguranca de acesso (HTTPS via nginx) ---
 MIDDLEWARE.insert(0, "painel.middleware.IpDoProxy")

@@ -13,7 +13,7 @@ echo "== 1. codigo"
 if [ -n "$(git status --porcelain)" ] && [ ! -d laboratorio ]; then
   echo "ERRO: ha alteracoes nao commitadas em $APP; nada foi feito"; git status --short; exit 1
 fi
-tar xzf "$PAC" -C "$APP"
+if [ -f "$PAC" ]; then tar xzf "$PAC" -C "$APP"; else echo "sem pacote em $PAC: usando o codigo ja presente no repositorio"; fi
 git status --short
 
 echo "== 2. chave de provisionamento e arquivos da imagem-base"
@@ -21,6 +21,13 @@ mkdir -p chaves && chmod 700 chaves
 [ -f chaves/lab_provisao_ed25519 ] || ssh-keygen -q -t ed25519 -N "" -C "console-n2-provisao" -f chaves/lab_provisao_ed25519
 grep -q '^LAB_PROVISAO_KEY=' .env || echo "LAB_PROVISAO_KEY=$APP/chaves/lab_provisao_ed25519" >> .env
 grep -q '^LAB_AGENTE_URL=' .env || echo "LAB_AGENTE_URL=http://192.168.56.1:8770" >> .env
+# segredo do Django so no .env (gerado aqui, nunca impresso); producao com DEBUG desligado
+if ! grep -q '^DJANGO_SECRET_KEY=' .env; then
+  python3 -c 'import secrets; print("DJANGO_SECRET_KEY=" + secrets.token_urlsafe(50))' >> .env
+  echo "DJANGO_SECRET_KEY gerado no .env"
+fi
+grep -q '^DJANGO_DEBUG=' .env || echo "DJANGO_DEBUG=0" >> .env
+chmod 600 .env
 sudo install -d -m 755 /var/www/html/lab-n2
 sudo install -m 644 infra/laboratorio/base-setup.sh infra/laboratorio/lab-personaliza \
   infra/laboratorio/lab-primeiro-boot infra/laboratorio/lab-primeiro-boot.service /var/www/html/lab-n2/
@@ -39,7 +46,12 @@ if ! grep -q "error_page 497" "$CONF"; then
   # http:// na porta 8443 (erro 497 do nginx) vira redirecionamento para https://
   sudo sed -i '0,/listen 192.168.100.10:8443\(.*\);/s//listen 192.168.100.10:8443\1;\n    error_page 497 =301 https:\/\/$host:$server_port$request_uri;/' "$CONF"
 fi
-grep -n "listen\|error_page 497" "$CONF" | head -n 8
+# estaticos servidos pelo nginx (com DEBUG=False o Django nao os serve)
+sudo install -d -o "$USER" -g "$USER" -m 755 /var/www/console-static
+if ! grep -q "location /static/" "$CONF"; then
+  sudo sed -i '0,/error_page 497 \(.*\);/s//error_page 497 \1;\n    location \/static\/ { alias \/var\/www\/console-static\/; expires 1h; }/' "$CONF"
+fi
+grep -n "listen\|error_page 497\|location /static/" "$CONF" | head -n 8
 sudo nginx -t && sudo systemctl reload nginx
 
 echo "== 3b. NTP do Debian tambem para a rede host-only (desktops do laboratorio)"
@@ -89,10 +101,15 @@ fi
 echo "== 4. banco, testes e reinicio"
 PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
 "$PY" manage.py migrate --noinput | tail -n 4
-"$PY" manage.py test laboratorio 2>&1 | tail -n 4
+"$PY" manage.py collectstatic --noinput -v 0 && echo "estaticos: $(find /var/www/console-static -type f | wc -l) arquivos"
+"$PY" manage.py test laboratorio painel 2>&1 | tail -n 4
+"$PY" manage.py check --deploy 2>&1 | tail -n 3 || true
 sudo systemctl restart console-n2
 sleep 4
 curl -sk -o /dev/null -w "console: HTTP %{http_code} em https://192.168.56.10:8443/laboratorio/\n" https://192.168.56.10:8443/laboratorio/
+curl -sk -o /dev/null -w "estatico: HTTP %{http_code} (painel/chart.umd.js pelo nginx)\n" https://192.168.100.10:8443/static/painel/chart.umd.js || true
+curl -s -o /dev/null -w "http na 8443: HTTP %{http_code} (esperado 301 para https)\n" http://192.168.100.10:8443/ || true
+grep -q '^DJANGO_DEBUG=0' .env && echo "DEBUG desligado"
 git add -A
 git commit -q -m "${MSG:-Laboratorio: provisionador inicia junto com o console; consulta tolerante durante o startvm}" || echo "(nada novo para commit)"
 git log -1 --oneline

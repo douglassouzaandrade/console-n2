@@ -1,42 +1,77 @@
-# Console de Administração de Serviços (N2, Parte 1)
+# Console integrado de serviços — Projeto final N2
 
-Console web em Django que integra Apache, vsftpd, Postfix, Dovecot e OpenSSH
-do laboratório da N1.
+Console web para administrar os serviços do laboratório de redes (`empresa.test`) e oferecer desktops Linux sob demanda. Tudo é operado pelo navegador, com efeito verificável nos servidores, autorização por perfil e trilha de auditoria.
 
-## Ambiente
-- Debian 13 (servidor, 192.168.100.10) e Lubuntu (cliente, 192.168.100.20), rede interna `lab`.
-- Python 3.13.5, Django 6.1.3, paramiko 5.1.0, psutil 7.2.2 (lista completa em `requirements.txt`).
-- Sem CDN: Chart.js em `painel/static/painel/`.
+**Responsável:** Douglas Andrade · IFCE · Engenharia de Software / Redes
+**Versão apresentada:** tag `entrega-final-n2`, commit `<preencher com git rev-parse HEAD>`
+**Repositório:** `<preencher com a URL do repositório remoto>`
 
-## Arquitetura
-Navegador (Ubuntu) -> Django (Debian, :8000) -> módulos de integração
-(`ftp.py`, `correio.py`, `ssh.py`, `coleta.py`, `testehttp.py`) -> serviços.
-Perfis: administrador, operador, leitor (verificados no backend em cada rota).
+## Problema
 
-## Instalação
-    sudo apt install python3-venv git
-    python3 -m venv .venv && source .venv/bin/activate
-    pip install -r requirements.txt
-    cp .env.example .env   # preencher
-    python manage.py migrate
-    python manage.py createsuperuser
-    python manage.py shell -c "from django.contrib.auth.models import Group; [Group.objects.get_or_create(name=n) for n in ['administrador','operador','leitor']]"
-    python manage.py runserver 192.168.100.10:8000
+Os serviços da empresa fictícia eram administrados por comandos manuais, sem rastro e com conhecimento concentrado. O console centraliza a operação, valida antes de aplicar, guarda versões para voltar atrás e registra quem fez o quê.
 
-## Pré-requisitos no Debian (SSH e logs)
-Conta técnica `consoleops` com chave própria, scripts `/usr/local/sbin/console-hostname`
-e `/usr/local/sbin/console-logs`, e sudoers restrito a esses dois scripts.
-`AllowUsers` do sshd inclui `consoleops`.
+## Funcionalidades
+
+| Área | O que faz |
+|---|---|
+| Visão geral | CPU, memória, disco, uptime e estado/saúde de Apache, vsftpd, Postfix, Dovecot, OpenSSH, BIND 9 e Kea |
+| Serviços | Iniciar/parar/reiniciar com confirmação e tarefa verificada; SSH com recuperação independente |
+| Configurações | Limites do vsftpd, Postfix, Dovecot e `MaxAuthTries` do SSH, com versão e restauração |
+| HTTP, Arquivos, E-mail, SSH, Logs | Teste do site; FTP com SHA-256 ponta a ponta; SMTP/IMAP com caixas por usuário e fila do Postfix; hostname; logs de 7 serviços |
+| DNS (incremento 1) | Registros A/CNAME/MX na zona `empresa.test`, PTR, serial, validação e versões |
+| DHCP (incremento 2) | Concessões reais do Kea, reservas validadas, versões |
+| Laboratório virtual (incremento 3) | Catálogo (Lubuntu 26.04 LTS + LXQt + xrdp), perfis, cotas, capacidade, estados, prontidão, acesso RDP, recuperação, indicadores do host |
+| Repositório APT (incremento 4, serviço exclusivo) | Publicar, remover, verificar assinatura e integridade |
+| Auditoria | Trilha imutável com usuário, perfil, recurso, resultado e correlação |
+
+## Arquitetura resumida
+
+```
+Navegador ──HTTPS 8443──> nginx (TLS, estáticos) ──> Django 127.0.0.1:8000 (console-n2)
+                                                     ├─SSH chave consoleops──> /usr/local/sbin/console-* (root) ──> serviços
+                                                     ├─HTTP+HMAC──> agente no host Windows ──> VBoxManage ──> VMs LAB-*
+                                                     └─SSH provisor──> desktops (prontidão, usuário RDP)
+```
+
+Detalhes em [`docs/03-arquitetura.md`](docs/03-arquitetura.md) e na topologia em [`docs/02-infraestrutura.md`](docs/02-infraestrutura.md).
+
+## Execução rápida
+
+No Debian, como `douglas`, a partir de um clone:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env && chmod 600 .env        # preencher (valores fictícios no exemplo)
+MSG="implantação" bash infra/laboratorio/instala-debian.sh
+```
+
+Acesse `https://192.168.100.10:8443/`. O procedimento completo, com os pré-requisitos e o host Windows, está em [`docs/06-implantacao-operacao.md`](docs/06-implantacao-operacao.md).
+
+## Testes
+
+- Unitários: `python manage.py test laboratorio painel` (14 testes).
+- Regressão contra os serviços reais: `tests/integracao/regressao-site.py`. Última rodada: **59 de 59** (17/12/2026), mais a parada real do SSH com recuperação em 123 s (57 de 57).
+- Laboratório: T-VDI-01 a 04 aprovados; pronto em 40–58 s. Ver [`docs/05-testes.md`](docs/05-testes.md) e `evidencias/`.
+
+## Documentação
+
+1. [Visão, requisitos e rastreabilidade](docs/01-visao-requisitos.md)
+2. [Infraestrutura e máquinas virtuais](docs/02-infraestrutura.md)
+3. [Arquitetura, dados, API, permissões, auditoria, segredos e recuperação](docs/03-arquitetura.md)
+4. [Implementação e configuração](docs/04-implementacao.md)
+5. [Testes e resultados](docs/05-testes.md)
+6. [Implantação e operação](docs/06-implantacao-operacao.md)
+7. [Roteiro da demonstração](docs/07-roteiro-demonstracao.md)
+- Decisões: [`docs/adr/`](docs/adr/) (ADR-001 a 005)
+- Serviço exclusivo: [`docs/servico24/registro.md`](docs/servico24/registro.md)
+
+## Limitações conhecidas
+
+- O terminal do desktop virtual é o host Windows (Windows App): o cliente Lubuntu não alcança a rede host-only e o host tem só 3,7 GiB de RAM. É a alternativa prevista no enunciado.
+- Uma instância ativa por vez (capacidade de memória).
+- O Django roda com `runserver` em 127.0.0.1 dentro da unidade systemd, atrás do nginx, com `DEBUG=False` ([ADR-005](docs/adr/ADR-005-servidor-aplicacao.md)).
+- Validação da categoria 24 pelo professor: pendente.
 
 ## Segurança
-Credenciais no `.env` (fora do Git); chave SSH em `chaves/` (fora do Git);
-identidade do servidor SSH verificada por impressão digital; sem sudo irrestrito;
-entradas validadas; saída de logs exibida como texto.
 
-## Rotas e perfis
-- Consulta (todos): visão geral, HTTP, listar/baixar arquivos, ler e-mail, logs.
-- Escrita (administrador e operador): envio FTP, envio de e-mail.
-- Configuração (administrador): alterar/restaurar hostname.
-
-## Parte 2 (não implementado)
-Auditoria persistente, controle de serviços e novos serviços.
+Segredos só no `.env` e em `chaves/` (fora do Git; `.env.example` com valores fictícios). A `SECRET_KEY` antiga, que chegou a ser versionada, foi substituída e não vale mais. Nenhuma senha, chave privada ou captura com credencial está no repositório.
