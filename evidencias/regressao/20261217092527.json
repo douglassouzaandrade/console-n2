@@ -1,0 +1,362 @@
+{
+ "inicio": "20261217092527",
+ "commit": "b7e0456",
+ "passaram": 59,
+ "total": 59,
+ "resultados": [
+  {
+   "id": "T-SEG",
+   "teste": "sem sessao vai para o login",
+   "ok": true,
+   "detalhe": "302"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "API sem sessao nao responde dados",
+   "ok": true,
+   "detalhe": "302"
+  },
+  {
+   "id": "T-UI",
+   "teste": "paginas do menu para admin (auditoria 200)",
+   "ok": true,
+   "detalhe": "todas ok"
+  },
+  {
+   "id": "T-UI",
+   "teste": "paginas do menu para operador (auditoria 200)",
+   "ok": true,
+   "detalhe": "todas ok"
+  },
+  {
+   "id": "T-UI",
+   "teste": "paginas do menu para leitor (auditoria 403)",
+   "ok": true,
+   "detalhe": "todas ok"
+  },
+  {
+   "id": "T-MON",
+   "teste": "metricas reais (CPU, memoria, disco, uptime)",
+   "ok": true,
+   "detalhe": "{'servidor': 'Debian 192.168.100.10', 'instante': '09:25:28', 'epoch': 1797510328.928721, 'cpu_percent': 12.2, 'mem_percent': 54.7, 'mem_usada_mb': 391, 'mem_to"
+  },
+  {
+   "id": "T-MON",
+   "teste": "Kea DHCPv4 no painel (ativo, UDP 67 escutando)",
+   "ok": true,
+   "detalhe": "{'unidade': 'kea-dhcp4-server', 'nome': 'Kea DHCPv4', 'protocolo': 'DHCP (UDP)', 'porta': 67, 'estado': 'ativo', 'saude': 'responde'}"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "reiniciar vsftpd pelo painel (tarefa acompanhada e confirmada)",
+   "ok": true,
+   "detalhe": "HTTP 202 tarefa 4acfaf34 -> concluida"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "servico fora da lista permitida recusado",
+   "ok": true,
+   "detalhe": "400"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "teste HTTP do site (resposta 200)",
+   "ok": true,
+   "detalhe": "{'url': 'http://site.empresa.test/', 'ponto_medicao': 'Debian (backend do console)', 'instante': '17/12/2026 09:25:31', 'ok': True, 'codigo': 200, 'duracao_ms':"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "upload pelo painel via FTP e recuperacao integra",
+   "ok": true,
+   "detalhe": "sha256 52278b99fb923d46.. integro=True"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "arquivo aparece na listagem do FTP",
+   "ok": true,
+   "detalhe": ""
+  },
+  {
+   "id": "T-BASE",
+   "teste": "download pelo console igual ao original",
+   "ok": true,
+   "detalhe": "52278b99fb923d46"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "publicado no site sem copia manual (mesmo hash)",
+   "ok": true,
+   "detalhe": "52278b99fb923d46"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "travessia de diretorio no download recusada",
+   "ok": true,
+   "detalhe": "404"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "nome/extensao invalidos no upload recusados",
+   "ok": true,
+   "detalhe": "Nome invalido: use letras, numeros, _ ou -, e extensao pdf/txt/png/jpg/jpeg"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "envio SMTP aceito",
+   "ok": true,
+   "detalhe": "{'ok': True, 'smtp_ok': True, 'copia_ok': True, 'erro_smtp': None, 'erro_copia': None}"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "mensagem entregue na caixa do suporte (IMAP)",
+   "ok": true,
+   "detalhe": ""
+  },
+  {
+   "id": "T-BASE",
+   "teste": "copia salva em Enviados do aluno (IMAP)",
+   "ok": true,
+   "detalhe": ""
+  },
+  {
+   "id": "T-SEG",
+   "teste": "destinatario fora da lista recusado",
+   "ok": true,
+   "detalhe": "Destinatario invalido: use aluno@empresa.test ou suporte@empresa.test"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "administrador NAO le caixa nao atribuida (aluno)",
+   "ok": true,
+   "detalhe": "HTTP 403 Caixa nao atribuida ao seu usuario"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "leitor le a caixa atribuida (suporte)",
+   "ok": true,
+   "detalhe": "200"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "leitor nao le caixa nao atribuida (aluno)",
+   "ok": true,
+   "detalhe": "403"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "Postfix e Dovecot separados: estado, porta e fila",
+   "ok": true,
+   "detalhe": "{'postfix': ('ativo', True, {'ok': True, 'total': 0, 'por_fila': {}}), 'dovecot': ('ativo', True, None)}"
+  },
+  {
+   "id": "T-BASE",
+   "teste": "SSH por chave com identidade verificada",
+   "ok": true,
+   "detalhe": "{'ok': True, 'usuario': 'consoleops', 'hostname': 'debian', 'ips': 'lo               UNKNOWN        127.0.0.1/8 ::1/128 \\nenp0s3           UP             10.0.2"
+  },
+  {
+   "id": "T-LOG",
+   "teste": "logs de 7 servicos",
+   "ok": true,
+   "detalhe": "todos ok"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "servico de log invalido -> 400",
+   "ok": true,
+   "detalhe": ""
+  },
+  {
+   "id": "T-SEG",
+   "teste": "limite de linhas (500) -> 400",
+   "ok": true,
+   "detalhe": ""
+  },
+  {
+   "id": "T-CFG",
+   "teste": "aplicar max_per_ip 0 -> 1",
+   "ok": true,
+   "detalhe": "{'ok': True, 'anterior': '0', 'atual': '1', 'versao': '20261217092535'}"
+  },
+  {
+   "id": "T-CFG",
+   "teste": "valor fora da faixa recusado",
+   "ok": true,
+   "detalhe": "Valor fora da faixa permitida (1 a 20)"
+  },
+  {
+   "id": "T-CFG",
+   "teste": "restaurar versao anterior",
+   "ok": true,
+   "detalhe": "{'ok': True, 'anterior': '1', 'atual': '0'}"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "operador nao altera configuracao",
+   "ok": true,
+   "detalhe": "403"
+  },
+  {
+   "id": "T-CFG-SSH",
+   "teste": "MaxAuthTries 6 -> 5 (sshd -t, reload, nova conexao confirmada)",
+   "ok": true,
+   "detalhe": "{'ok': True, 'anterior': '6', 'atual': '5', 'versao': '20261217092538'}"
+  },
+  {
+   "id": "T-CFG-SSH",
+   "teste": "MaxAuthTries fora da faixa (1-10) recusado",
+   "ok": true,
+   "detalhe": "Valor fora da faixa permitida (1 a 10)"
+  },
+  {
+   "id": "T-CFG-SSH",
+   "teste": "restaurar MaxAuthTries anterior",
+   "ok": true,
+   "detalhe": "{'ok': True, 'anterior': '5', 'atual': '6'}"
+  },
+  {
+   "id": "T-SSH",
+   "teste": "reiniciar SSH pelo painel (estado e porta 22 confirmados)",
+   "ok": true,
+   "detalhe": "HTTP 202 -> concluida"
+  },
+  {
+   "id": "T-SSH",
+   "teste": "nova conexao SSH apos o reinicio",
+   "ok": true,
+   "detalhe": "debian"
+  },
+  {
+   "id": "T-DNS",
+   "teste": "estado da zona",
+   "ok": true,
+   "detalhe": "empresa.test estado=ativo saude=responde registros=10"
+  },
+  {
+   "id": "T-DNS",
+   "teste": "site.empresa.test responde (UDP)",
+   "ok": true,
+   "detalhe": "NOERROR ['192.168.100.10']"
+  },
+  {
+   "id": "T-DNS",
+   "teste": "site.empresa.test responde (TCP)",
+   "ok": true,
+   "detalhe": "NOERROR ['192.168.100.10']"
+  },
+  {
+   "id": "T-DNS-01",
+   "teste": "criar regr092527 A 192.168.100.99 pelo console e consultar",
+   "ok": true,
+   "detalhe": "{'ok': True} -> NOERROR ['192.168.100.99']"
+  },
+  {
+   "id": "T-DNS-02",
+   "teste": "entrada invalida recusada",
+   "ok": true,
+   "detalhe": "Nome de registro invalido"
+  },
+  {
+   "id": "T-DNS-02",
+   "teste": "remover registro e consultar (NXDOMAIN)",
+   "ok": true,
+   "detalhe": "{'ok': True} -> NXDOMAIN"
+  },
+  {
+   "id": "T-DNS-02",
+   "teste": "nome inexistente -> NXDOMAIN",
+   "ok": true,
+   "detalhe": "NXDOMAIN"
+  },
+  {
+   "id": "T-DHCP",
+   "teste": "concessoes e reservas reais",
+   "ok": true,
+   "detalhe": "1 concessoes (0 ativas), 1 reservas"
+  },
+  {
+   "id": "T-DHCP-02",
+   "teste": "reserva em IP ja reservado (conflito) recusada",
+   "ok": true,
+   "detalhe": "IP ja reservado para outro cliente"
+  },
+  {
+   "id": "T-DHCP-02",
+   "teste": "MAC invalido recusado",
+   "ok": true,
+   "detalhe": "MAC invalido (formato aa:bb:cc:dd:ee:ff)"
+  },
+  {
+   "id": "T-DHCP-02",
+   "teste": "criar reserva 08:00:27:ee:25:27 -> 192.168.100.61",
+   "ok": true,
+   "detalhe": "{'ok': True, 'mensagem': 'criar reserva 08:00:27:ee:25:27 -> 192.168.100.61', 'versao': '20261217092549'}"
+  },
+  {
+   "id": "T-DHCP-02",
+   "teste": "remover a reserva de teste",
+   "ok": true,
+   "detalhe": "{'ok': True, 'mensagem': 'remover reserva 08:00:27:ee:25:27', 'versao': '20261217092551'}"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "operador nao altera reservas DHCP",
+   "ok": true,
+   "detalhe": "403"
+  },
+  {
+   "id": "T-EXT",
+   "teste": "estado do repositorio",
+   "ok": true,
+   "detalhe": "{'ok': True, 'pacotes': [{'pacote': 'hello-empresa', 'versao': '1.1', 'arquitetura': 'all', 'tamanho': 4096}], 'disco_bytes': 368957, 'indice_data': 'Sat, 12 De"
+  },
+  {
+   "id": "T-EXT",
+   "teste": "verificacao da assinatura do repositorio",
+   "ok": true,
+   "detalhe": "{'ok': True, 'integro': True, 'assinatura_ok': True, 'indice_ok': True, 'pool_ok': True, 'detalhe': []}"
+  },
+  {
+   "id": "T-VDI",
+   "teste": "catalogo, perfis, capacidade e host",
+   "ok": true,
+   "detalhe": "imagem [('Lubuntu 26.04 LTS Desktop', '57529f90afbb1d1a')] perfis 2 host_desatualizado=False"
+  },
+  {
+   "id": "T-SEG",
+   "teste": "leitor recebe 403 em 9 acoes de escrita",
+   "ok": true,
+   "detalhe": "todas 403"
+  },
+  {
+   "id": "T-AUD",
+   "teste": "eventos desta rodada gravados na auditoria",
+   "ok": true,
+   "detalhe": "119 eventos: ok=91 falha=14 negado=14"
+  },
+  {
+   "id": "T-AUD",
+   "teste": "negativas do leitor auditadas",
+   "ok": true,
+   "detalhe": ""
+  },
+  {
+   "id": "T-AUD",
+   "teste": "nenhum segredo nos detalhes da auditoria",
+   "ok": true,
+   "detalhe": "0"
+  },
+  {
+   "id": "T-AUD",
+   "teste": "operador consulta a auditoria (proprias acoes)",
+   "ok": true,
+   "detalhe": "200"
+  },
+  {
+   "id": "T-AUD",
+   "teste": "auditoria imutavel pelo ORM",
+   "ok": true,
+   "detalhe": "PermissionError"
+  }
+ ]
+}
