@@ -2,7 +2,7 @@
 
 Console web para administrar os serviços do laboratório de redes (`empresa.test`) e oferecer desktops Linux sob demanda. Tudo é operado pelo navegador, com efeito verificável nos servidores, autorização por perfil e trilha de auditoria.
 
-**Responsável:** Douglas Andrade · IFCE · Engenharia de Software / Redes
+**Responsável:** Douglas Souza Andrade · IFCE · Engenharia de Software / Redes
 **Versão apresentada:** tag `entrega-final-n2` (o hash é o do commit marcado pela tag: `git rev-list -n 1 entrega-final-n2`)
 **Repositório:** https://github.com/douglassouzaandrade/console-n2
 
@@ -63,6 +63,7 @@ Acesse `https://192.168.100.10:8443/`. O procedimento completo, com os pré-requ
 5. [Testes e resultados](docs/05-testes.md)
 6. [Implantação e operação](docs/06-implantacao-operacao.md)
 7. [Roteiro da demonstração (10 min)](docs/07-roteiro-demonstracao.md)
+8. [Relatório do projeto, da N1 à entrega final (PDF)](docs/relatorio-projeto-n1-n2.pdf) · fonte em [`docs/relatorio/`](docs/relatorio/)
 - Decisões: [`docs/adr/`](docs/adr/) (ADR-001 a 005)
 - Serviço exclusivo: [`docs/servico24/registro.md`](docs/servico24/registro.md)
 
