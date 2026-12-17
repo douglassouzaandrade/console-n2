@@ -128,7 +128,7 @@ Prioridade: A (obrigatório), M (importante), B (desejável).
 
 ## 1.9 Rastreabilidade
 
-Versão de referência: a tag `entrega-final-n2` (a criar; ver `docs/06-implantacao-operacao.md`).
+Versão de referência: a tag `entrega-final-n2` em https://github.com/douglassouzaandrade/console-n2.
 
 | Requisito | Componente | Teste | Evidência |
 |---|---|---|---|
@@ -154,5 +154,4 @@ Versão de referência: a tag `entrega-final-n2` (a criar; ver `docs/06-implanta
 - **Terminal do desktop virtual:** o enunciado pede acesso pelo Ubuntu cliente. Os desktops ficam na rede host-only 192.168.56.0/24, que o Lubuntu (só na rede interna `lab`) não alcança, e o host tem só 3,7 GiB de RAM para Debian, Lubuntu e um desktop ao mesmo tempo. Adotou-se a alternativa prevista no enunciado: o host Windows é o terminal (Windows App, já que o `mstsc` não existe mais nesta versão do Windows). O console continua sendo usado pelo Lubuntu.
 - **Capacidade:** uma instância ativa por vez (1 vCPU/768 MiB ou 2 vCPU/1024 MiB); a medição mostrou só 119 a 810 MB livres no host com uma VM ligada.
 - **Validação da categoria 24** (serviço exclusivo) pelo professor: pendente.
-- **Repositório remoto, tag `entrega-final-n2` e hash:** registrar em `README.md` quando publicados.
 - O console é servido pelo `runserver` do Django dentro da unidade systemd `console-n2`, atrás do nginx com TLS (ver ADR-005).
