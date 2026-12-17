@@ -46,10 +46,5 @@ urlpatterns = [
     path("api/repo/verificar/", views.api_repo_verificar, name="api_repo_verificar"),
     path("api/repo/publicar/", views.api_repo_publicar, name="api_repo_publicar"),
     path("api/repo/remover/", views.api_repo_remover, name="api_repo_remover"),
-    path("repositorio/", views.pagina_repo, name="pagina_repo"),
-    path("api/repo/info/", views.api_repo_info, name="api_repo_info"),
-    path("api/repo/verificar/", views.api_repo_verificar, name="api_repo_verificar"),
-    path("api/repo/publicar/", views.api_repo_publicar, name="api_repo_publicar"),
-    path("api/repo/remover/", views.api_repo_remover, name="api_repo_remover"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

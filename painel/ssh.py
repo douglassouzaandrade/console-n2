@@ -102,22 +102,6 @@ def executar_servico(acao, servico):
         t.close()
 
 
-ACOES_SERVICO = ("start", "stop", "restart")
-SERVICOS_CTL = ("apache2", "vsftpd", "postfix", "dovecot", "named", "ssh")
-
-
-def executar_servico(acao, servico):
-    if acao not in ACOES_SERVICO or servico not in SERVICOS_CTL:
-        raise ValueError("Acao ou servico invalido")
-    t = _conectar()
-    try:
-        codigo, saida, erro = _exec(
-            t, f"sudo -n /usr/local/sbin/console-servico {acao} {servico}")
-        return {"codigo": codigo, "erro": erro}
-    finally:
-        t.close()
-
-
 # servico -> (parametro, minimo, maximo, rotulo)
 CONFIG = {
     "vsftpd": ("max_per_ip", 1, 20, "Conexões FTP por IP"),
