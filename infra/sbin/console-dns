@@ -191,7 +191,7 @@ def main():
         linhas = ler_zona(ZONA_DIRETA)
         if linhas and not linhas[-1].endswith("\n"):
             linhas[-1] += "\n"   # sem isso o registro grudaria na ultima linha (ex.: num comentario)
-        linhas.append(f"{nome:<8}IN      {tipo:<8}{valor}\n")
+        linhas.append(f"{nome:<8} IN      {tipo:<8}{valor}\n")
         aplicar_e_validar(linhas, ts)
         if not any(r["nome"] == nome and r["tipo"] == tipo and r["valor"] == valor for r in parse_registros()):
             restaurar_arquivos(ts)
@@ -216,7 +216,7 @@ def main():
             if not achou and len(p) >= 4 and p[1] == "IN" and p[0] == nome and p[2] == tipo:
                 val_atual = f"{p[3]} {p[4]}" if tipo == "MX" and len(p) >= 5 else p[3]
                 if val_atual == antigo_valor:
-                    novas.append(f"{nome:<8}IN      {tipo:<8}{novo_valor}\n")
+                    novas.append(f"{nome:<8} IN      {tipo:<8}{novo_valor}\n")
                     achou = True
                     continue
             novas.append(l)
