@@ -31,7 +31,8 @@ const PODE = {{ pode|yesno:"true,false" }};
 const CONSEQ = {
   vsftpd: 'O vsftpd será reiniciado: transferências em andamento serão interrompidas.',
   postfix: 'O Postfix recarregará a configuração sem derrubar o serviço.',
-  dovecot: 'O Dovecot recarregará a configuração sem derrubar o serviço.'};
+  dovecot: 'O Dovecot recarregará a configuração sem derrubar o serviço.',
+  ssh: 'O sshd valida a sintaxe (sshd -t) e recarrega sem derrubar sessões; o console abre uma NOVA conexão para confirmar. Sem confirmação, a versão anterior volta sozinha em 90 s.'};
 const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
 const dlg = document.getElementById('dlg');
 const res = document.getElementById('resultado');

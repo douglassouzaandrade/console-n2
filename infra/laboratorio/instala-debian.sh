@@ -58,7 +58,7 @@ journalctl -u lab-relogio-host.service -n 1 --no-pager -o cat
 
 echo "== 3e. scripts restritos do console (DNS, logs, servicos, DHCP)"
 git diff --stat -- painel/ infra/sbin/ | tail -n 12
-for f in console-dns console-logs console-servico console-dhcp; do
+for f in console-dns console-logs console-servico console-dhcp console-config; do
   if ! sudo cmp -s "infra/sbin/$f" "/usr/local/sbin/$f"; then
     sudo cp -p "/usr/local/sbin/$f" "/var/backups/$f.$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
     sudo diff -u "/usr/local/sbin/$f" "infra/sbin/$f" | head -n 40 || true
@@ -76,6 +76,8 @@ if sudo grep -qE '^regr[0-9]{6}IN[[:space:]]' "$Z"; then
   sudo sed -i -E '/^regr[0-9]{6}IN[[:space:]]/d' "$Z"
   sudo named-checkzone empresa.test "$Z" | tail -n 1 && sudo systemctl reload named && echo "zona: registro de teste quebrado removido"
 fi
+
+sudo -l -U consoleops 2>/dev/null | grep -E "console-(config|servico)" | head -n 4 || true
 
 echo "== 3d. impressao digital do disco da imagem-base (calculada no Windows)"
 if [ -f ~/base-sha256.txt ]; then

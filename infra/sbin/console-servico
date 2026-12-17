@@ -1,7 +1,41 @@
 #!/bin/bash
 # Uso: console-servico <start|stop|restart> <servico>
+# Para o SSH (canal de administracao do proprio console) existe recuperacao independente:
+# antes de parar ou reiniciar, um timer do systemd (fora do SSH e do console) e armado para
+# religar o ssh. Ele so e cancelado quando o ssh volta ativo; se o console perder o canal,
+# o timer devolve o acesso sozinho.
 set -euo pipefail
 acao="${1:-}"; srv="${2:-}"
-case "$srv" in apache2|vsftpd|postfix|dovecot|named) ;; *) echo "servico invalido" >&2; exit 2 ;; esac
+case "$srv" in apache2|vsftpd|postfix|dovecot|named|ssh) ;; *) echo "servico invalido" >&2; exit 2 ;; esac
 case "$acao" in start|stop|restart) ;; *) echo "acao invalida" >&2; exit 2 ;; esac
-exec /usr/bin/systemctl "$acao" "$srv"
+
+if [ "$srv" != ssh ]; then
+  exec /usr/bin/systemctl "$acao" "$srv"
+fi
+
+GUARDA=console-ssh-guarda
+armar() {   # $1 = segundos ate a recuperacao automatica
+  /usr/bin/systemctl stop "$GUARDA.timer" "$GUARDA.service" >/dev/null 2>&1 || true
+  /usr/bin/systemctl reset-failed "$GUARDA.timer" "$GUARDA.service" >/dev/null 2>&1 || true
+  /usr/bin/systemd-run --quiet --unit="$GUARDA" --on-active="$1" \
+    --description="Console: recuperacao independente do SSH" /usr/bin/systemctl start ssh.service
+  echo "recuperacao=$(date -d "+$1 seconds" +%H:%M:%S)"
+}
+desarmar() {
+  /usr/bin/systemctl stop "$GUARDA.timer" >/dev/null 2>&1 || true
+  echo "recuperacao=cancelada"
+}
+
+case "$acao" in
+  stop)
+    armar 120                                 # parada controlada: volta sozinho em 2 min
+    /usr/bin/systemctl stop ssh.service ;;
+  restart)
+    armar 60
+    /usr/bin/systemctl restart ssh.service
+    sleep 1
+    /usr/bin/systemctl is-active --quiet ssh.service && desarmar ;;
+  start)
+    /usr/bin/systemctl start ssh.service
+    /usr/bin/systemctl is-active --quiet ssh.service && desarmar ;;
+esac

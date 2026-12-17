@@ -7,7 +7,8 @@
   <thead><tr><th>Serviço</th><th>Protocolo</th><th>Porta</th><th>Estado</th><th>Saúde</th><th>Ações</th></tr></thead>
   <tbody id="lista"><tr><td colspan="6">Carregando…</td></tr></tbody>
 </table>
-<p><small>O SSH é exibido apenas para consulta: parar o canal de administração exige um agente de recuperação independente.</small></p>
+<p><small>O SSH é o canal de administração do próprio console. Antes de pará-lo ou reiniciá-lo, o servidor arma
+uma recuperação independente (timer do systemd, fora do SSH e do console) que o religa sozinho em até 2 minutos.</small></p>
 <form id="tk" style="display:none">{% csrf_token %}</form>
 
 <dialog id="dlg">
@@ -28,7 +29,11 @@ const ACOES = {
   start:   ['Iniciar',   'O serviço será iniciado e ficará disponível aos clientes.'],
   stop:    ['Parar',     'O serviço ficará INDISPONÍVEL até ser iniciado de novo.'],
   restart: ['Reiniciar', 'O serviço será encerrado e iniciado de novo; haverá uma interrupção breve.']};
-const CONTROLAVEIS = ['apache2', 'vsftpd', 'postfix', 'dovecot', 'named'];
+const CONSEQ_SSH = {
+  start:   'O SSH (canal de administração do console) será iniciado.',
+  stop:    'O canal de administração ficará FORA DO AR: o console não executa operações até o SSH voltar. Recuperação independente: o servidor religa o SSH sozinho em 2 minutos.',
+  restart: 'Interrupção breve do canal de administração. Se o SSH não voltar, a recuperação independente o religa em 1 minuto.'};
+const CONTROLAVEIS = ['apache2', 'vsftpd', 'postfix', 'dovecot', 'named', 'ssh'];
 const csrf = () => document.querySelector('#tk [name=csrfmiddlewaretoken]').value;
 const dlg = document.getElementById('dlg');
 const res = document.getElementById('resultado');
@@ -37,7 +42,7 @@ let ocupado = false;
 function perguntar(servico, acao) {
   document.getElementById('dlg_t').textContent = ACOES[acao][0] + ' serviço?';
   document.getElementById('dlg_s').textContent = servico;
-  document.getElementById('dlg_c').textContent = 'Consequência: ' + ACOES[acao][1];
+  document.getElementById('dlg_c').textContent = 'Consequência: ' + (servico === 'ssh' ? CONSEQ_SSH[acao] : ACOES[acao][1]);
   dlg.returnValue = '';
   dlg.onclose = () => { if (dlg.returnValue === 'ok') executar(servico, acao); };
   dlg.showModal();
