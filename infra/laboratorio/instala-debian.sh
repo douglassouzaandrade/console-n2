@@ -91,6 +91,30 @@ fi
 
 sudo -l -U consoleops 2>/dev/null | grep -E "console-(config|servico)" | head -n 4 || true
 
+echo "== 3f. Postfix e Dovecot escutando so em 127.0.0.1 e 192.168.100.10 (como definido na N1)"
+ALVO="127.0.0.1, 192.168.100.10"
+if [ "$(sudo postconf -h inet_interfaces)" != "$ALVO" ]; then
+  sudo cp -p /etc/postfix/main.cf "/var/backups/main.cf.$(date +%Y%m%d%H%M%S)"
+  ANT=$(sudo postconf -h inet_interfaces)
+  sudo postconf -e "inet_interfaces = $ALVO"
+  if sudo postfix check && sudo systemctl restart postfix && sleep 2 && sudo ss -lnt | grep -q "192.168.100.10:25 "; then
+    echo "postfix: inet_interfaces $ANT -> $ALVO"
+  else
+    sudo postconf -e "inet_interfaces = $ANT"; sudo systemctl restart postfix; echo "postfix: falhou, valor anterior restaurado"
+  fi
+else echo "postfix: ja em $ALVO"; fi
+if [ "$(sudo doveconf -h listen 2>/dev/null)" != "$ALVO" ]; then
+  F=/etc/dovecot/conf.d/99-laboratorio.conf
+  sudo cp -p "$F" "/var/backups/99-laboratorio.conf.$(date +%Y%m%d%H%M%S)"
+  if sudo grep -qE '^\s*listen\s*=' "$F"; then sudo sed -i -E "s/^\s*listen\s*=.*/listen = $ALVO/" "$F"; else echo "listen = $ALVO" | sudo tee -a "$F" >/dev/null; fi
+  if sudo doveconf -n >/dev/null && sudo systemctl restart dovecot && sleep 2 && sudo ss -lnt | grep -q "192.168.100.10:143 "; then
+    echo "dovecot: listen -> $ALVO"
+  else
+    B=$(ls -t /var/backups/99-laboratorio.conf.* | head -n 1); sudo cp -p "$B" "$F"; sudo systemctl restart dovecot; echo "dovecot: falhou, arquivo anterior restaurado"
+  fi
+else echo "dovecot: ja em $ALVO"; fi
+sudo ss -lnt | grep -E ':(25|143) ' | awk '{print "  escuta:", $4}'
+
 echo "== 3d. impressao digital do disco da imagem-base (calculada no Windows)"
 if [ -f ~/base-sha256.txt ]; then
   read -r SHA MB < <(tr -d "\r" < ~/base-sha256.txt)
