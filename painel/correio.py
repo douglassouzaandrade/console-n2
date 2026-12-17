@@ -21,6 +21,16 @@ def conta_valida(nome):
     return nome in CONTAS
 
 
+def contas_do_usuario(user):
+    """Caixas atribuidas EXPLICITAMENTE ao usuario (grupo caixa_<conta>).
+
+    Ser administrador nao da acesso automatico a nenhuma caixa: a atribuicao e feita
+    no cadastro de usuarios (admin do Django), por grupo.
+    """
+    nomes = set(user.groups.filter(name__startswith="caixa_").values_list("name", flat=True))
+    return [c for c in CONTAS if f"caixa_{c}" in nomes]
+
+
 def _senha(conta):
     return os.environ.get(CONTAS[conta], "")
 

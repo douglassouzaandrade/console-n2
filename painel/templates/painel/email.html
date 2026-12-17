@@ -3,6 +3,18 @@
 <h1>E-mail · SMTP e IMAP</h1>
 <p>SMTP mail.empresa.test:25 · IMAP mail.empresa.test:143 (laboratório, sem TLS).</p>
 
+<table border="1" cellpadding="6" style="border-collapse:collapse;margin:.5rem 0">
+  <thead><tr><th>Serviço</th><th>Papel</th><th>Estado</th><th>Porta</th><th>Fila</th><th>Logs</th></tr></thead>
+  <tbody id="servicos"><tr><td colspan="6">Consultando…</td></tr></tbody>
+</table>
+<p><small>Estado e porta medidos no servidor (systemctl e conexão TCP); a fila vem do <code>postqueue</code>.
+Iniciar, parar e reiniciar ficam na aba <a href="{% url 'pagina_servicos' %}">Serviços</a>.</small></p>
+
+{% if not contas %}
+<p role="alert"><b>Nenhuma caixa de teste atribuída ao seu usuário.</b> O acesso às caixas é concedido por usuário
+(grupos <code>caixa_aluno</code> / <code>caixa_suporte</code>); o perfil administrativo não libera caixas automaticamente.</p>
+{% endif %}
+
 <label for="conta">Conta de teste</label>
 <select id="conta">{% for c in contas %}<option value="{{ c }}">{{ c }}@empresa.test</option>{% endfor %}</select>
 <button id="inbox">Recebidas</button>
@@ -115,6 +127,26 @@ if (form) form.addEventListener('submit', async ev => {
     form.reset();
   } catch (e) { res.textContent = '✖ Falha: ' + e.message; }
 });
-listar('INBOX');
+async function estadoCorreio() {
+  const tb = document.getElementById('servicos');
+  try {
+    const r = await fetch('{% url "api_email_estado" %}', {signal: AbortSignal.timeout(15000)});
+    const d = await r.json(); tb.innerHTML = '';
+    d.servicos.forEach(s => {
+      const tr = document.createElement('tr');
+      const fila = s.fila === undefined ? '—' : (s.fila.ok ? s.fila.total + ' mensagem(ns)' +
+        (s.fila.total ? ' (' + Object.entries(s.fila.por_fila).map(e => e.join(': ')).join(', ') + ')' : '')
+        : 'indisponível');
+      [s.nome, s.papel, (s.estado === 'ativo' ? '● Ativo' : '○ ' + s.estado),
+       s.porta + (s.responde ? ' ✔ responde' : ' ✖ sem resposta'), fila].forEach(v => {
+        const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      const td = document.createElement('td'), a = document.createElement('a');
+      a.href = '{% url "pagina_logs" %}?servico=' + s.unidade; a.textContent = 'Ver logs';
+      td.appendChild(a); tr.appendChild(td); tb.appendChild(tr);
+    });
+  } catch (e) { tb.innerHTML = '<tr><td colspan="6">Estado desconhecido: falha ao consultar o servidor.</td></tr>'; }
+}
+estadoCorreio(); setInterval(estadoCorreio, 15000);
+if (document.getElementById('conta').options.length) listar('INBOX');
 </script>
 {% endblock %}

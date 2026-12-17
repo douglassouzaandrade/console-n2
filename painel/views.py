@@ -102,11 +102,35 @@ from . import correio
 _EMAIL_DEST = _re.compile(r"^(aluno|suporte)@empresa\.test$")
 
 
+def _caixa_negada(request, conta):
+    """Conta valida mas nao atribuida ao usuario: nega e audita (sem revelar conteudo)."""
+    if conta in correio.contas_do_usuario(request.user):
+        return None
+    from . import auditoria
+    auditoria.registrar(request, perfil_do_usuario(request.user), "negado",
+                        f"caixa {conta} nao atribuida ao usuario")
+    return JsonResponse({"ok": False, "erro": "Caixa nao atribuida ao seu usuario"}, status=403)
+
+
 @requer_perfil("administrador", "operador", "leitor")
 def pagina_email(request):
     return render(request, "painel/email.html",
                   {"perfil": perfil_do_usuario(request.user),
-                   "contas": list(correio.CONTAS)})
+                   "contas": correio.contas_do_usuario(request.user)})
+
+
+@requer_perfil("administrador", "operador", "leitor")
+def api_email_estado(request):
+    """Postfix (SMTP) e Dovecot (IMAP) separados: estado, porta e fila do Postfix."""
+    from . import coleta
+    fila = sshmod.fila_postfix()
+    return JsonResponse({"ok": True, "servicos": [
+        {"unidade": "postfix", "nome": "Postfix", "papel": "SMTP · envio e entrega", "porta": 25,
+         "estado": coleta.estado_servico("postfix"), "responde": coleta.porta_aberta(25),
+         "fila": fila},
+        {"unidade": "dovecot", "nome": "Dovecot", "papel": "IMAP · leitura das caixas", "porta": 143,
+         "estado": coleta.estado_servico("dovecot"), "responde": coleta.porta_aberta(143)},
+    ]})
 
 
 @requer_perfil("administrador", "operador", "leitor")
@@ -115,6 +139,9 @@ def api_email_listar(request):
     pasta = request.GET.get("pasta", "INBOX")
     if not correio.conta_valida(conta) or pasta not in ("INBOX", "ENVIADOS"):
         return JsonResponse({"ok": False, "erro": "Parametros invalidos"}, status=400)
+    negada = _caixa_negada(request, conta)
+    if negada:
+        return negada
     try:
         dados = correio.listar(conta, pasta)
         return JsonResponse({"ok": True, **dados})
@@ -130,6 +157,9 @@ def api_email_ler(request):
     if (not correio.conta_valida(conta) or pasta not in ("INBOX", "ENVIADOS")
             or not uid.isdigit()):
         return JsonResponse({"ok": False, "erro": "Parametros invalidos"}, status=400)
+    negada = _caixa_negada(request, conta)
+    if negada:
+        return negada
     try:
         m = correio.ler(conta, uid, pasta)
         if m is None:
@@ -149,6 +179,9 @@ def api_email_enviar(request):
     corpo = request.POST.get("corpo", "")
     if not correio.conta_valida(conta):
         return JsonResponse({"ok": False, "erro": "Conta nao autorizada"}, status=400)
+    negada = _caixa_negada(request, conta)
+    if negada:
+        return negada
     if not _EMAIL_DEST.match(destino):
         return JsonResponse({"ok": False, "erro":
             "Destinatario invalido: use aluno@empresa.test ou suporte@empresa.test"},
