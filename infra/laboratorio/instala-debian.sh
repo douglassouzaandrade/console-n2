@@ -69,6 +69,14 @@ for f in console-dns console-logs console-servico console-dhcp; do
   fi
 done
 
+Z=/etc/bind/zones/db.empresa.test
+if sudo grep -qE '^regr[0-9]{6}IN[[:space:]]' "$Z"; then
+  # sobra do bug do nome >= 8 caracteres colado ao "IN" (registro de teste invisivel ao painel)
+  sudo cp -p "$Z" "/var/backups/db.empresa.test.$(date +%Y%m%d%H%M%S)"
+  sudo sed -i -E '/^regr[0-9]{6}IN[[:space:]]/d' "$Z"
+  sudo named-checkzone empresa.test "$Z" | tail -n 1 && sudo systemctl reload named && echo "zona: registro de teste quebrado removido"
+fi
+
 echo "== 3d. impressao digital do disco da imagem-base (calculada no Windows)"
 if [ -f ~/base-sha256.txt ]; then
   read -r SHA MB < <(tr -d "\r" < ~/base-sha256.txt)
