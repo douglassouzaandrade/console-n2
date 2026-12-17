@@ -56,6 +56,19 @@ sudo systemctl enable --now lab-relogio-host.timer
 sudo systemctl start lab-relogio-host.service
 journalctl -u lab-relogio-host.service -n 1 --no-pager -o cat
 
+echo "== 3e. scripts restritos do console (DNS, logs, servicos, DHCP)"
+git diff --stat -- painel/ infra/sbin/ | tail -n 12
+for f in console-dns console-logs console-servico console-dhcp; do
+  if ! sudo cmp -s "infra/sbin/$f" "/usr/local/sbin/$f"; then
+    sudo cp -p "/usr/local/sbin/$f" "/var/backups/$f.$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
+    sudo diff -u "/usr/local/sbin/$f" "infra/sbin/$f" | head -n 40 || true
+    sudo install -o root -g root -m 755 "infra/sbin/$f" "/usr/local/sbin/$f"
+    echo "$f atualizado (copia anterior em /var/backups)"
+  else
+    echo "$f ja atualizado"
+  fi
+done
+
 echo "== 3d. impressao digital do disco da imagem-base (calculada no Windows)"
 if [ -f ~/base-sha256.txt ]; then
   read -r SHA MB < <(tr -d "\r" < ~/base-sha256.txt)

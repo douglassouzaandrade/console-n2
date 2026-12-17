@@ -95,7 +95,10 @@ elif acao == "config":
                       "concessao_s": d.get("valid-lifetime"),
                       "opcoes": {o["name"]: o["data"] for o in d.get("option-data", []) + s.get("option-data", [])}}))
 elif acao == "versoes":
-    print(json.dumps(sorted(os.listdir(VERS))[-10:] if os.path.isdir(VERS) else []))
+    # so versoes restauraveis pelo painel (AAAAMMDDhhmmss), mais recente primeiro;
+    # copias "manual-*" feitas na implantacao ficam no disco para restauracao manual
+    nomes = os.listdir(VERS) if os.path.isdir(VERS) else []
+    print(json.dumps(sorted((v for v in nomes if re.fullmatch(r"\d{14}", v)), reverse=True)[:10]))
 elif acao == "add":
     cfg = ler()
     mac, ip = valida_mac(a[1]), valida_ip(a[2])

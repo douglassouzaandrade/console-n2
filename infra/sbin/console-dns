@@ -100,9 +100,15 @@ def validar_entrada(nome, tipo, valor):
 
 def salvar_backup():
     os.makedirs(BACKUP_DIR, mode=0o700, exist_ok=True)
-    ts = datetime.now().strftime("%Y%m%d%H%M%S")
-    dest = os.path.join(BACKUP_DIR, ts)
-    os.makedirs(dest, mode=0o700)
+    while True:   # versao = segundo atual; duas alteracoes no mesmo segundo esperam o proximo
+        ts = datetime.now().strftime("%Y%m%d%H%M%S")
+        dest = os.path.join(BACKUP_DIR, ts)
+        try:
+            os.makedirs(dest, mode=0o700)
+            break
+        except FileExistsError:
+            import time
+            time.sleep(0.3)
     shutil.copy2(ZONA_DIRETA, os.path.join(dest, "db.empresa.test"))
     shutil.copy2(ZONA_REVERSA, os.path.join(dest, "db.192.168.100"))
     return ts
@@ -183,8 +189,14 @@ def main():
             sys.exit(2)
         ts = salvar_backup()
         linhas = ler_zona(ZONA_DIRETA)
+        if linhas and not linhas[-1].endswith("\n"):
+            linhas[-1] += "\n"   # sem isso o registro grudaria na ultima linha (ex.: num comentario)
         linhas.append(f"{nome:<8}IN      {tipo:<8}{valor}\n")
         aplicar_e_validar(linhas, ts)
+        if not any(r["nome"] == nome and r["tipo"] == tipo and r["valor"] == valor for r in parse_registros()):
+            restaurar_arquivos(ts)
+            print("Registro nao confirmado na zona; versao anterior restaurada", file=sys.stderr)
+            sys.exit(3)
         print(f"versao={ts}")
 
     elif cmd == "edit":

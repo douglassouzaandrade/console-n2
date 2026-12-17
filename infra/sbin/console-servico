@@ -2,6 +2,6 @@
 # Uso: console-servico <start|stop|restart> <servico>
 set -euo pipefail
 acao="${1:-}"; srv="${2:-}"
-case "$srv" in apache2|vsftpd|postfix|dovecot) ;; *) echo "servico invalido" >&2; exit 2 ;; esac
+case "$srv" in apache2|vsftpd|postfix|dovecot|named) ;; *) echo "servico invalido" >&2; exit 2 ;; esac
 case "$acao" in start|stop|restart) ;; *) echo "acao invalida" >&2; exit 2 ;; esac
 exec /usr/bin/systemctl "$acao" "$srv"
