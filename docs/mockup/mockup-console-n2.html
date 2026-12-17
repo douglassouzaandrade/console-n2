@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Console de serviços (N2 Parte 1)</title>
+<style>
+:root{--verde:#14352a;--verde2:#1f5a44;--papel:#f6f8f7;--tinta:#16211c;--linha:#d3dcd7;--ok:#15803d;--erro:#b91c1c;--aviso:#a16207;--azul:#1d4ed8}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--tinta);background:var(--papel);display:flex;min-height:100vh}
+nav{background:var(--verde);color:#fff;width:210px;padding:1rem;flex-shrink:0}
+nav h1{font-size:1.05rem;margin:0 0 1rem}
+nav a{display:block;color:#cfe6dc;text-decoration:none;padding:.45rem .5rem;border-radius:4px;font-size:.92rem}
+nav a:hover,nav a:focus-visible{background:var(--verde2);outline:2px solid #fff}
+nav a.ativo{background:#fff;color:var(--verde);font-weight:600}
+nav hr{border:0;border-top:1px solid #3b6454;margin:.8rem 0}
+nav small{color:#9fc4b4;display:block;padding:.2rem .5rem}
+main{flex:1;padding:1.2rem 1.6rem;min-width:0}
+.topo{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-bottom:1px solid var(--linha);padding-bottom:.6rem;margin-bottom:1rem;font-size:.9rem}
+h2{margin:.2rem 0 .8rem;font-size:1.5rem}
+h3{margin:1.2rem 0 .5rem;font-size:1.05rem}
+section{display:none}
+section.ativa{display:block}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem}
+.caixa{background:#fff;border:1px solid var(--linha);border-radius:6px;padding:.8rem 1rem}
+.caixa b{font-size:1.4rem;display:block}
+.barra{height:6px;background:#e4ebe7;border-radius:3px;margin-top:.4rem}
+.barra i{display:block;height:100%;background:var(--verde2);border-radius:3px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:.9rem}
+th,td{border:1px solid var(--linha);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{background:#eaf0ed}
+.tabela{overflow-x:auto}
+button,.btn{font:inherit;padding:.4rem .9rem;border:1px solid var(--verde);background:var(--verde);color:#fff;border-radius:4px;cursor:pointer}
+button.sec{background:#fff;color:var(--verde)}
+input,select,textarea{font:inherit;padding:.4rem;border:1px solid #8aa196;border-radius:4px;max-width:100%}
+label{display:block;font-size:.88rem;margin:.6rem 0 .2rem}
+.ok{color:var(--ok);font-weight:600}.fa{color:var(--erro);font-weight:600}.av{color:var(--aviso);font-weight:600}
+.msg{padding:.5rem .8rem;border-radius:4px;margin:.6rem 0;font-size:.9rem}
+.msg.ok{background:#dcfce7;color:#14532d}.msg.erro{background:#fee2e2;color:#7f1d1d}.msg.av{background:#fef3c7;color:#713f12}
+.sel{display:inline-block;font-size:.75rem;padding:.1rem .5rem;border-radius:10px;border:1px solid;margin-left:.4rem;vertical-align:middle}
+.p1{color:var(--ok);border-color:var(--ok)}.dev{color:var(--aviso);border-color:var(--aviso)}.p2{color:#6b21a8;border-color:#6b21a8}
+pre{background:#101914;color:#d9e6df;padding:.8rem;border-radius:6px;overflow:auto;font-size:.82rem;max-height:240px}
+.login{max-width:340px;margin:1rem auto;background:#fff;border:1px solid var(--linha);border-radius:8px;padding:1.2rem}
+.estados{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
+.fluxo{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.5rem 0}
+.fluxo span{background:#fff;border:1px solid var(--linha);padding:.3rem .7rem;border-radius:14px;font-size:.85rem}
+.fluxo em{font-style:normal;color:#6b7f75}
+.grafico{background:#fff;border:1px solid var(--linha);border-radius:6px;padding:.5rem}
+.rodape{margin-top:2rem;font-size:.8rem;color:#5c6f65;border-top:1px solid var(--linha);padding-top:.5rem}
+@media(max-width:700px){body{flex-direction:column}nav{width:auto}}
+@media(prefers-reduced-motion:no-preference){section.ativa{animation:surge .15s ease-out}@keyframes surge{from{opacity:.4}to{opacity:1}}}
+</style>
+</head>
+<body>
+<nav aria-label="Menu principal">
+  <h1>Console N2</h1>
+  <a href="#login">Login e estados</a>
+  <hr>
+  <a href="#visao">Visão geral</a>
+  <a href="#arquivos">Arquivos (FTP)</a>
+  <a href="#email">E-mail</a>
+  <a href="#ssh">Acesso SSH</a>
+  <a href="#logs">Logs técnicos</a>
+  <hr>
+  <a href="#fluxos">Fluxos e legenda</a>
+  <hr>
+  <small>Previstos (Parte 2)</small>
+  <small>Auditoria</small>
+  <small>Controle de serviços</small>
+  <small>Novos serviços</small>
+</nav>
+<main>
+<div class="topo">
+  <span>Servidor: <b>Debian · 192.168.100.10</b></span>
+  <span>douglas (administrador) · <a href="#login">Sair</a></span>
+</div>
+
+<!-- LOGIN -->
+<section id="s-login">
+  <h2>Login e estados de autenticação <span class="sel p1">Funciona</span></h2>
+  <div class="estados">
+    <div class="login">
+      <h3 style="margin-top:0">Entrar</h3>
+      <label for="u1">Usuário</label><input id="u1" value="operador1">
+      <label for="p1">Senha</label><input id="p1" type="password" value="********">
+      <p><button>Entrar</button></p>
+      <small>Estado inicial</small>
+    </div>
+    <div class="login">
+      <h3 style="margin-top:0">Entrar</h3>
+      <label for="u2">Usuário</label><input id="u2" value="operador1" aria-invalid="true">
+      <label for="p2">Senha</label><input id="p2" type="password" value="***" aria-invalid="true">
+      <div class="msg erro" role="alert">✖ Usuário ou senha inválidos. Confira os dados e tente de novo.</div>
+      <p><button>Entrar</button></p>
+      <small>Autenticação inválida</small>
+    </div>
+    <div class="login">
+      <h3 style="margin-top:0">Entrar</h3>
+      <div class="msg av" role="alert">⚠ Sua sessão expirou após 30 minutos. Entre novamente.</div>
+      <label for="u3">Usuário</label><input id="u3">
+      <label for="p3">Senha</label><input id="p3" type="password">
+      <p><button>Entrar</button></p>
+      <small>Sessão expirada</small>
+    </div>
+  </div>
+</section>
+
+<!-- VISAO GERAL -->
+<section id="s-visao">
+  <h2>Visão geral do servidor <span class="sel p1">Funciona</span></h2>
+  <p class="ok">● Conectado · última atualização às 10:27:14 (atualiza a cada 5 s)</p>
+  <div class="grade">
+    <div class="caixa">CPU<b>24 %</b><div class="barra"><i style="width:24%"></i></div></div>
+    <div class="caixa">Memória<b>320 / 715 MB</b><div class="barra"><i style="width:45%"></i></div></div>
+    <div class="caixa">Disco (/)<b>2,1 / 18,8 GB</b><div class="barra"><i style="width:12%"></i></div></div>
+    <div class="caixa">Uptime<b>1,3 h</b></div>
+  </div>
+  <h3>CPU e memória (%)</h3>
+  <div class="grafico">
+    <svg viewBox="0 0 600 120" width="100%" role="img" aria-label="Gráfico de exemplo de CPU e memória">
+      <line x1="0" y1="110" x2="600" y2="110" stroke="#ccd"/><line x1="0" y1="60" x2="600" y2="60" stroke="#eee"/>
+      <polyline fill="none" stroke="#1d4ed8" stroke-width="2" points="0,90 60,85 120,95 180,70 240,88 300,92 360,75 420,86 480,80 540,90 600,84"/>
+      <polyline fill="none" stroke="#15803d" stroke-width="2" stroke-dasharray="6 3" points="0,58 60,57 120,58 180,56 240,58 300,57 360,56 420,57 480,58 540,57 600,57"/>
+    </svg>
+    <small>Linha contínua azul: CPU · tracejada verde: memória (dados ilustrativos)</small>
+  </div>
+  <h3>Serviços</h3>
+  <div class="tabela"><table>
+    <tr><th>Serviço</th><th>Protocolo</th><th>Porta</th><th>Estado</th></tr>
+    <tr><td>Apache</td><td>HTTP</td><td>80</td><td class="ok">● Ativo</td></tr>
+    <tr><td>vsftpd</td><td>FTP</td><td>21</td><td class="ok">● Ativo</td></tr>
+    <tr><td>Postfix</td><td>SMTP</td><td>25</td><td class="fa">✖ Falha</td></tr>
+    <tr><td>Dovecot</td><td>IMAP</td><td>143</td><td class="av">? Desconhecido</td></tr>
+    <tr><td>OpenSSH</td><td>SSH</td><td>22</td><td class="ok">● Ativo</td></tr>
+  </table></div>
+  <h3>Operações recentes</h3>
+  <div class="tabela"><table>
+    <tr><th>Hora</th><th>Usuário</th><th>Operação</th><th>Situação</th><th>Duração</th></tr>
+    <tr><td>10:26:58</td><td>operador1</td><td>E-mail: envio</td><td class="ok">✔ Concluída</td><td>412 ms</td></tr>
+    <tr><td>10:26:10</td><td>douglas</td><td>SSH: alterar hostname</td><td>… Em andamento</td><td>–</td></tr>
+    <tr><td>10:24:31</td><td>operador1</td><td>FTP: envio de arquivo</td><td class="fa">✖ Falha (nome inválido)</td><td>3 ms</td></tr>
+  </table></div>
+  <div class="msg erro" role="alert">✖ Perda de comunicação com o servidor. Estado desconhecido; dados desatualizados há 18 s. <small>(aviso exibido quando a coleta falha)</small></div>
+</section>
+
+<!-- ARQUIVOS -->
+<section id="s-arquivos">
+  <h2>Arquivos (FTP) <span class="sel p1">Funciona</span></h2>
+  <p>Envio via vsftpd 192.168.100.10:21. Publicação automática em /arquivos/.</p>
+  <label for="arq">Arquivo (pdf, txt, png, jpg; máx. 5 MB)</label>
+  <input id="arq" type="file"> <button>Enviar por FTP</button>
+  <div class="msg erro" role="alert">✖ Nome inválido: use letras, números, _ ou -, sem espaços.</div>
+  <div class="msg ok" role="status">✔ Concluída: relatorio.pdf (27 bytes) em 58,8 ms<br>
+    SHA-256 enviado = recuperado · Integridade: ✔ idêntico<br>Publicado em: http://site.empresa.test/arquivos/relatorio.pdf</div>
+  <h3>Arquivos no servidor <button class="sec">Atualizar</button></h3>
+  <div class="tabela"><table>
+    <tr><th>Nome</th><th>Tamanho (bytes)</th><th>Ações</th></tr>
+    <tr><td>relatorio.pdf</td><td>27</td><td><a href="#arquivos">Baixar</a> | <a href="#arquivos">Ver no site</a></td></tr>
+    <tr><td>copia-ftp.pdf</td><td>27</td><td><a href="#arquivos">Baixar</a> | <a href="#arquivos">Ver no site</a></td></tr>
+  </table></div>
+  <p><small>Perfil leitor: o formulário de envio não aparece, e o backend nega a rota com 403.</small></p>
+</section>
+
+<!-- EMAIL -->
+<section id="s-email">
+  <h2>E-mail (SMTP e IMAP) <span class="sel p1">Funciona</span></h2>
+  <label for="conta">Conta de teste</label>
+  <select id="conta"><option>aluno@empresa.test</option><option>suporte@empresa.test</option></select>
+  <button class="sec">Recebidas</button> <button class="sec">Enviados</button>
+  <div class="tabela" style="margin-top:.8rem"><table>
+    <tr><th>De</th><th>Assunto</th><th>Data</th><th></th></tr>
+    <tr><td>aluno@empresa.test</td><td>Teste N2</td><td>19 Nov 10:21</td><td><button class="sec">Abrir</button></td></tr>
+  </table></div>
+  <div class="caixa" style="margin:.8rem 0"><b style="font-size:1rem">Teste N2</b>
+    <small>De: aluno@empresa.test · Para: suporte@empresa.test</small>
+    <p>Mensagem de teste da fase 5.</p><button class="sec">Responder</button></div>
+  <h3>Nova mensagem</h3>
+  <label for="para">Para</label><input id="para" value="suporte@empresa.test" size="30">
+  <label for="ass">Assunto</label><input id="ass" value="Re: Teste N2" size="30">
+  <label for="cor">Mensagem</label><textarea id="cor" rows="3" cols="40"></textarea>
+  <p><button>Enviar</button></p>
+  <div class="msg ok">✔ Aceita pelo SMTP e cópia salva em Enviados (Sent).</div>
+  <div class="msg erro">✖ Falha no envio SMTP: a mensagem não foi aceita.</div>
+  <div class="msg av">⚠ Aceita pelo SMTP, mas a cópia em Enviados falhou. Não reenvie: a mensagem já foi aceita.</div>
+  <small>Os três resultados são distintos: falha no envio, envio aceito com cópia, envio aceito sem cópia.</small>
+</section>
+
+<!-- SSH -->
+<section id="s-ssh">
+  <h2>Acesso SSH <span class="sel p1">Funciona</span></h2>
+  <button class="sec">Consultar servidor</button>
+  <div class="tabela" style="margin-top:.6rem"><table>
+    <tr><th>Usuário SSH</th><td>consoleops</td></tr>
+    <tr><th>Hostname estático</th><td>debian</td></tr>
+    <tr><th>Impressão digital verificada</th><td>SHA256:8isyuAIja5Cw4jB072DNxA7Jeria7QFN8N4LAuclFa0</td></tr>
+    <tr><th>Valor original registrado</th><td>debian</td></tr>
+  </table></div>
+  <h3>Alterar temporariamente o nome do servidor (só administrador)</h3>
+  <label for="nome">Novo nome (minúsculas, números e hífen)</label>
+  <input id="nome" value="servidor-n2-teste"> <button>Alterar</button> <button class="sec">Restaurar original</button>
+  <div class="msg ok">✔ Concluído. Anterior: debian · Atual: servidor-n2-teste</div>
+  <div class="msg erro">✖ Nome inválido: use letras minúsculas, números e hífen (até 32).</div>
+  <div class="msg erro">✖ Identidade do servidor SSH não confere. Conexão recusada.</div>
+</section>
+
+<!-- LOGS -->
+<section id="s-logs">
+  <h2>Logs técnicos <span class="sel p1">Funciona</span></h2>
+  <label for="sv">Serviço</label>
+  <select id="sv"><option>apache</option><option>vsftpd</option><option>postfix</option><option>dovecot</option><option>ssh</option></select>
+  <label for="ln">Linhas</label>
+  <select id="ln"><option>20</option><option selected>50</option><option>100</option><option>200</option></select>
+  <label for="ft">Filtro</label><input id="ft" placeholder="texto (opcional)">
+  <p><button>Consultar</button></p>
+  <p class="ok">✔ 50 linhas de ssh · 10:27:40</p>
+<pre>Nov 19 10:26:10 debian sshd[4120]: Accepted publickey for consoleops from 192.168.100.10
+Nov 19 10:26:11 debian sshd[4120]: pam_unix(sshd:session): session opened for user consoleops
+Nov 19 10:26:12 debian sshd[4120]: Received disconnect: disconnected by user</pre>
+  <div class="msg erro" role="alert">✖ Falha ao consultar os logs. Tente de novo; se persistir, verifique o SSH do servidor.</div>
+</section>
+
+<!-- FLUXOS -->
+<section id="s-fluxos">
+  <h2>Fluxos e legenda</h2>
+  <h3>Navegação</h3>
+  <div class="fluxo"><span>Login</span><em>→</em><span>Visão geral</span><em>→</em><span>Arquivos</span><span>E-mail</span><span>SSH</span><span>Logs técnicos</span><em>→</em><span>Sair</span></div>
+  <h3>Envio de arquivo</h3>
+  <div class="fluxo"><span>Escolher arquivo</span><em>→</em><span>Validar nome e tamanho</span><em>→</em><span>Enviar por FTP</span><em>→</em><span>Comparar SHA-256</span><em>→</em><span>Listar e publicar em /arquivos/</span></div>
+  <h3>Envio de e-mail</h3>
+  <div class="fluxo"><span>Redigir</span><em>→</em><span>SMTP aceita?</span><em>→</em><span>Copiar em Enviados (IMAP)</span><em>→</em><span>Ler na conta destinatária</span></div>
+  <h3>Alteração do hostname</h3>
+  <div class="fluxo"><span>Guardar original no banco</span><em>→</em><span>Alterar por SSH</span><em>→</em><span>Confirmar</span><em>→</em><span>Restaurar original</span></div>
+  <h3>Perfis</h3>
+  <div class="tabela"><table>
+    <tr><th>Perfil</th><th>Consulta</th><th>Envio FTP e e-mail</th><th>Alterar hostname</th></tr>
+    <tr><td>Administrador</td><td>Sim</td><td>Sim</td><td>Sim</td></tr>
+    <tr><td>Operador</td><td>Sim</td><td>Sim</td><td>Não (403)</td></tr>
+    <tr><td>Leitor</td><td>Sim</td><td>Não (403)</td><td>Não (403)</td></tr>
+  </table></div>
+  <h3>Estado de cada recurso</h3>
+  <p><span class="sel p1">Funciona</span> login, perfis, métricas, HTTP, FTP, e-mail, SSH, logs, operações recentes e notificações.</p>
+  <p><span class="sel dev">Em desenvolvimento</span> nada pendente na Parte 1.</p>
+  <p><span class="sel p2">Parte 2</span> auditoria persistente, iniciar/parar/reiniciar serviços, edição de configurações e novos serviços. Previstos, não implementados.</p>
+</section>
+
+<p class="rodape">Mockup conceitual com dados ilustrativos. Redes II · N2 · Parte 1.</p>
+</main>
+<script>
+(function () {
+  var nomes = ['login','visao','arquivos','email','ssh','logs','fluxos'];
+  function mostrar() {
+    var h = (location.hash || '#login').slice(1);
+    if (nomes.indexOf(h) < 0) h = 'login';
+    nomes.forEach(function (n) {
+      var s = document.getElementById('s-' + n);
+      if (s) s.classList.toggle('ativa', n === h);
+    });
+    document.querySelectorAll('nav a').forEach(function (a) {
+      a.classList.toggle('ativo', a.getAttribute('href') === '#' + h);
+    });
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', mostrar);
+  mostrar();
+})();
+</script>
+</body>
+</html>

@@ -55,6 +55,7 @@ Acesse `https://192.168.100.10:8443/`. O procedimento completo, com os pré-requ
 
 ## Documentação
 
+0. [Base: N1 (servidores) e N2 Parte 1 (console)](docs/00-base-n1-e-parte1.md)
 1. [Visão, requisitos e rastreabilidade](docs/01-visao-requisitos.md)
 2. [Infraestrutura e máquinas virtuais](docs/02-infraestrutura.md)
 3. [Arquitetura, dados, API, permissões, auditoria, segredos e recuperação](docs/03-arquitetura.md)

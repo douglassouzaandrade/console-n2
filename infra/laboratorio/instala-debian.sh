@@ -110,6 +110,7 @@ curl -sk -o /dev/null -w "console: HTTP %{http_code} em https://192.168.56.10:84
 curl -sk -o /dev/null -w "estatico: HTTP %{http_code} (painel/chart.umd.js pelo nginx)\n" https://192.168.100.10:8443/static/painel/chart.umd.js || true
 curl -s -o /dev/null -w "http na 8443: HTTP %{http_code} (esperado 301 para https)\n" http://192.168.100.10:8443/ || true
 grep -q '^DJANGO_DEBUG=0' .env && echo "DEBUG desligado"
+bash tests/integracao/verifica-base-n1.sh || true
 git add -A
 git commit -q -m "${MSG:-Laboratorio: provisionador inicia junto com o console; consulta tolerante durante o startvm}" || echo "(nada novo para commit)"
 git log -1 --oneline
