@@ -15,6 +15,7 @@ urlpatterns = [
     path("baixar/<str:nome>/", views.baixar_arquivo, name="baixar_arquivo"),
     path("email/", views.pagina_email, name="pagina_email"),
     path("api/email/listar/", views.api_email_listar, name="api_email_listar"),
+    path("api/email/estado/", views.api_email_estado, name="api_email_estado"),
     path("api/email/ler/", views.api_email_ler, name="api_email_ler"),
     path("api/email/enviar/", views.api_email_enviar, name="api_email_enviar"),
     path("ssh/", views.pagina_ssh, name="pagina_ssh"),

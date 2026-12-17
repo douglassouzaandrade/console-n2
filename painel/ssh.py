@@ -287,3 +287,24 @@ def repo_publicar(dados):
         return _exec(t, f"sudo -n /usr/local/sbin/console-repo publicar {nome}")
     finally:
         t.close()
+
+
+def fila_postfix():
+    """Resumo da fila do Postfix (postqueue -j: uma linha JSON por mensagem)."""
+    import json
+    try:
+        t = _conectar()
+        try:
+            c, out, _ = _exec(t, "/usr/sbin/postqueue -j")
+        finally:
+            t.close()
+        if c != 0:
+            return {"ok": False}
+        msgs = [json.loads(l) for l in out.splitlines() if l.strip().startswith("{")]
+        por = {}
+        for m in msgs:
+            q = m.get("queue_name", "?")
+            por[q] = por.get(q, 0) + 1
+        return {"ok": True, "total": len(msgs), "por_fila": por}
+    except Exception:
+        return {"ok": False}

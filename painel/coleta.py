@@ -12,7 +12,16 @@ SERVICOS = [
     ("dovecot", "Dovecot", "IMAP", 143),
     ("ssh", "OpenSSH", "SSH", 22),
     ("named", "BIND 9", "DNS", 53),
+    ("kea-dhcp4-server", "Kea DHCPv4", "DHCP (UDP)", 67),
 ]
+UDP = {67}   # DHCP nao tem TCP: saude = socket UDP escutando na porta
+
+
+def udp_escutando(porta):
+    try:
+        return any(c.laddr and c.laddr.port == porta for c in psutil.net_connections(kind="udp4"))
+    except Exception:
+        return False
 
 # Historico em memoria (vale so durante a execucao)
 HISTORICO = deque(maxlen=180)  # 180 amostras x 5 s = 15 min
@@ -52,7 +61,8 @@ def coletar():
     servicos = [
         {"unidade": u, "nome": n, "protocolo": p, "porta": porta,
          "estado": estado_servico(u),
-         "saude": "responde" if porta_aberta(porta) else "sem resposta"}
+         "saude": "responde" if (udp_escutando(porta) if porta in UDP else porta_aberta(porta))
+                  else "sem resposta"}
         for u, n, p, porta in SERVICOS
     ]
     mem = psutil.virtual_memory()
