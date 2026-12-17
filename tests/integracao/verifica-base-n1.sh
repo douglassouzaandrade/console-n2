@@ -19,13 +19,13 @@ namei -l /srv/portal/arquivos; id www-data
 echo; echo "## Apache"; sudo apache2ctl -S 2>&1 | head -n 8; ls /etc/apache2/conf-enabled/; sudo apache2ctl configtest 2>&1
 echo; echo "## Postfix"; sudo postconf -n | grep -E '^(myhostname|mydomain|myorigin|inet_interfaces|inet_protocols|mydestination|home_mailbox|smtpd_relay_restrictions|smtpd_client_restrictions|message_size_limit) '
 sudo cat /etc/postfix/clientes-n1 2>/dev/null; sudo postfix check && echo "postfix check: ok"
-echo; echo "## Dovecot"; dovecot --version; sudo doveconf -n 2>/dev/null | grep -E '^(protocols|listen|mail_driver|mail_path|mail_location|auth_mechanisms|auth_allow_cleartext|ssl|mail_max_userip_connections) '
+echo; echo "## Dovecot"; /usr/sbin/dovecot --version; sudo doveconf -n 2>/dev/null | grep -E '^(protocols|listen|ssl|mail_driver|mail_path|mail_location|auth_mechanisms|auth_allow_cleartext|ssl|mail_max_userip_connections) '
 for u in aluno suporte; do echo "caixas de $u: $(sudo doveadm mailbox list -u $u 2>/dev/null | tr '\n' ' ')"; done
 echo; echo "## SSH"; sudo /usr/sbin/sshd -t && echo "sshd -t: ok"; sudo /usr/sbin/sshd -T | grep -E '^(permitrootlogin|pubkeyauthentication|passwordauthentication|allowusers|maxauthtries) '
 ls /etc/ssh/sshd_config.d/; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 echo; echo "## DNS"; for n in site mail correio ns1; do printf '%-8s %s\n' "$n" "$(dig +short @192.168.100.10 $n.empresa.test)"; done; dig +short @192.168.100.10 -x 192.168.100.10
 echo; echo "## DHCP (Kea)"; sudo kea-dhcp4 -t /etc/kea/kea-dhcp4.conf >/dev/null 2>&1 && echo "kea-dhcp4 -t: ok"
-echo; echo "## Contas tecnicas (sem senhas)"; for u in douglas consoleops repoadm ftpuser aluno suporte; do printf '%-10s %s\n' "$u" "$(id $u 2>/dev/null)"; done
+echo; echo "## Contas tecnicas (ids e sudo restrito)"; for u in douglas consoleops repoadm ftpuser aluno suporte; do printf '%-10s %s\n' "$u" "$(id $u 2>/dev/null)"; done
 sudo -l -U consoleops 2>/dev/null | grep -E 'console-' | sed 's/^ *//'
 } > "$SAIDA" 2>&1
 echo "evidencia: $SAIDA ($(wc -l < "$SAIDA") linhas)"

@@ -1,0 +1,164 @@
+# Verificacao da base N1 em debian - 17/12/2026 09:44:09 -0300 - commit 91c1573
+
+## Rede
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enp0s3           UP             10.0.2.15/24 fd17:625c:f037:2:a00:27ff:fe49:c3b8/64 fd17:625c:f037:2:26cf:6e99:5a9c:8f91/64 fe80::f05c:f7e7:dc3a:bbcb/64 
+enp0s8           UP             192.168.100.10/24 fe80::a00:27ff:fefc:e7c8/64 
+enp0s9           UP             192.168.56.10/24 fe80::a00:27ff:fe45:9678/64 
+default via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 1002 
+10.0.2.0/24 dev enp0s3 proto dhcp scope link src 10.0.2.15 metric 1002 
+192.168.56.0/24 dev enp0s9 proto kernel scope link src 192.168.56.10 
+192.168.100.0/24 dev enp0s8 proto kernel scope link src 192.168.100.10 
+
+debian
+
+## Gerenciador de rede
+NetworkManager     inactive
+systemd-networkd   inactive
+networking         active
+
+## Servicos habilitados/ativos
+apache2            enabled=enabled  active=active
+vsftpd             enabled=enabled  active=active
+postfix            enabled=enabled  active=active
+dovecot            enabled=enabled  active=active
+ssh                enabled=enabled  active=active
+named              enabled=enabled  active=active
+kea-dhcp4-server   enabled=enabled  active=active
+nginx              enabled=enabled  active=active
+console-n2         enabled=enabled  active=active
+chrony             enabled=enabled  active=active
+
+## Portas em escuta
+Netid State  Recv-Q Send-Q                          Local Address:Port Peer Address:PortProcess                                                                                                                                                            
+udp   UNCONN 0      0                              192.168.100.10:53        0.0.0.0:*    
+udp   UNCONN 0      0                                   127.0.0.1:53        0.0.0.0:*    
+udp   UNCONN 0      0                              192.168.100.10:67        0.0.0.0:*    
+udp   UNCONN 0      0                                     0.0.0.0:123       0.0.0.0:*    
+tcp   LISTEN 0      128                                   0.0.0.0:22        0.0.0.0:*    
+tcp   LISTEN 0      100                                 127.0.0.1:25        0.0.0.0:*    
+tcp   LISTEN 0      10                             192.168.100.10:53        0.0.0.0:*    
+tcp   LISTEN 0      10                                  127.0.0.1:53        0.0.0.0:*    
+tcp   LISTEN 0      32                             192.168.100.10:21        0.0.0.0:*    
+tcp   LISTEN 0      100                            192.168.100.10:25        0.0.0.0:*    
+tcp   LISTEN 0      511                            192.168.100.10:8443      0.0.0.0:*    
+tcp   LISTEN 0      100                                 127.0.0.1:143       0.0.0.0:*    
+tcp   LISTEN 0      511                             192.168.56.10:8443      0.0.0.0:*    
+tcp   LISTEN 0      100                            192.168.100.10:143       0.0.0.0:*    
+tcp   LISTEN 0      10                                  127.0.0.1:8000      0.0.0.0:*    
+tcp   LISTEN 0      128                                      [::]:22           [::]:*    
+tcp   LISTEN 0      511                                         *:80              *:*    
+
+## FTP (vsftpd)
+listen=YES
+listen_ipv6=NO
+listen_address=192.168.100.10
+anonymous_enable=NO
+local_enable=YES
+write_enable=YES
+local_root=/srv/portal
+chroot_local_user=YES
+allow_writeable_chroot=NO
+local_umask=027
+file_open_mode=0666
+chmod_enable=NO
+pasv_enable=YES
+port_enable=NO
+pasv_min_port=30000
+pasv_max_port=30010
+userlist_enable=YES
+userlist_deny=NO
+userlist_file=/etc/vsftpd.user_list
+pam_service_name=vsftpd
+xferlog_enable=YES
+secure_chroot_dir=/var/run/vsftpd/empty
+user_list: ftpuser 
+f: /srv/portal/arquivos
+drwxr-xr-x root    root   /
+drwxr-xr-x root    root   srv
+drwxr-xr-x root    root   portal
+drwxr-s--- ftpuser portal arquivos
+uid=33(www-data) gid=33(www-data) groups=33(www-data),1006(portal)
+
+## Apache
+AH00558: apache2: Could not reliably determine the server's fully qualified domain name, using 127.0.1.1. Set the 'ServerName' directive globally to suppress this message
+VirtualHost configuration:
+*:80                   127.0.1.1 (/etc/apache2/sites-enabled/000-default.conf:1)
+ServerRoot: "/etc/apache2"
+Main DocumentRoot: "/var/www/html"
+Main ErrorLog: "/var/log/apache2/error.log"
+Mutex default: dir="/var/run/apache2/" mechanism=default 
+Mutex mpm-accept: using_defaults
+arquivos-n1.conf
+charset.conf
+javascript-common.conf
+localized-error-pages.conf
+other-vhosts-access-log.conf
+repo-n2.conf
+security.conf
+serve-cgi-bin.conf
+AH00558: apache2: Could not reliably determine the server's fully qualified domain name, using 127.0.1.1. Set the 'ServerName' directive globally to suppress this message
+Syntax OK
+
+## Postfix
+home_mailbox = Maildir/
+inet_interfaces = 127.0.0.1, 192.168.100.10
+inet_protocols = ipv4
+mydestination = $myhostname, localhost.$mydomain, localhost, $mydomain
+mydomain = empresa.test
+myhostname = mail.empresa.test
+myorigin = $mydomain
+smtpd_client_restrictions = permit_inet_interfaces, check_client_access cidr:/etc/postfix/clientes-n1, reject
+smtpd_relay_restrictions = reject_unauth_destination
+127.0.0.0/8      OK
+192.168.100.0/24 OK
+0.0.0.0/0        REJECT
+postfix check: ok
+
+## Dovecot
+2.4.1-4 (7d8c0e5759)
+auth_allow_cleartext = yes
+auth_mechanisms = plain login
+listen = 127.0.0.1 192.168.100.10
+mail_driver = maildir
+mail_path = ~/Maildir
+protocols = imap
+caixas de aluno: Drafts Queue Trash Sent INBOX 
+caixas de suporte: Drafts Sent Queue Trash INBOX 
+
+## SSH
+sshd -t: ok
+maxauthtries 6
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication yes
+allowusers douglas
+allowusers consoleops
+00-console.conf
+00-n1.conf
+256 SHA256:8isyuAIja5Cw4jB072DNxA7Jeria7QFN8N4LAuclFa0 root@debian (ED25519)
+
+## DNS
+site     192.168.100.10
+mail     
+correio  192.168.100.10
+ns1      192.168.100.10
+debian.empresa.test.
+
+## DHCP (Kea)
+kea-dhcp4 -t: ok
+
+## Contas tecnicas (ids e sudo restrito)
+douglas    uid=1000(douglas) gid=1000(douglas) groups=1000(douglas),24(cdrom),25(floppy),27(sudo),29(audio),30(dip),44(video),46(plugdev),100(users),101(netdev)
+consoleops uid=1008(consoleops) gid=1008(consoleops) groups=1008(consoleops),100(users)
+repoadm    uid=107(repoadm) gid=111(repoadm) groups=111(repoadm)
+ftpuser    uid=1003(ftpuser) gid=1003(ftpuser) groups=1003(ftpuser),100(users)
+aluno      uid=1002(aluno) gid=1002(aluno) groups=1002(aluno),100(users)
+suporte    uid=1001(suporte) gid=1001(suporte) groups=1001(suporte),100(users)
+(root) NOPASSWD: /usr/local/sbin/console-config *
+(root) NOPASSWD: /usr/local/sbin/console-dhcp *
+(root) NOPASSWD: /usr/local/sbin/console-dns *
+(root) NOPASSWD: /usr/local/sbin/console-hostname *
+(root) NOPASSWD: /usr/local/sbin/console-logs *
+(root) NOPASSWD: /usr/local/sbin/console-repo *
+(root) NOPASSWD: /usr/local/sbin/console-servico *

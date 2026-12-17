@@ -34,7 +34,7 @@ Esta seção registra o ponto de partida sobre o qual a N2 foi construída: a in
 ### Correio: Postfix e Dovecot
 
 - **Contas:** `aluno` e `suporte`, com `~/Maildir/{cur,new,tmp}` em 700. O Apache não acessa as caixas.
-- **Postfix:** `myhostname = mail.empresa.test`, `mydomain = empresa.test`, `inet_interfaces = 127.0.0.1, 192.168.100.10`, `home_mailbox = Maildir/`. Sem relay (`reject_unauth_destination`), e só aceita clientes de 127.0.0.0/8 e 192.168.100.0/24 (`/etc/postfix/clientes-n1`, mapa CIDR).
+- **Postfix:** `myhostname = mail.empresa.test`, `mydomain = empresa.test`, `inet_interfaces = 127.0.0.1, 192.168.100.10` (ver a conferência abaixo), `home_mailbox = Maildir/`. Sem relay (`reject_unauth_destination`), e só aceita clientes de 127.0.0.0/8 e 192.168.100.0/24 (`/etc/postfix/clientes-n1`, mapa CIDR).
 - **Dovecot 2.4:** `conf.d/99-laboratorio.conf` com `protocols = imap`, `listen = 127.0.0.1, 192.168.100.10`, `mail_driver = maildir`, `mail_path = ~/Maildir`, autenticação em texto claro aceita **só** nesta rede isolada (`ssl = no`). Mantém a autenticação das contas Linux do pacote.
 - **Cliente:** Thunderbird no Lubuntu com as duas contas (IMAP 143, SMTP 25 sem autenticação, só no laboratório), com cópia em **Enviados do servidor IMAP**, e não em Pastas locais. Aceitação, fila, entrega e cópia em Enviados são evidências distintas (`postqueue -p`, `doveadm search`, `doveadm mailbox list`).
 
@@ -50,6 +50,25 @@ Esta seção registra o ponto de partida sobre o qual a N2 foi construída: a in
 - **Experimentos de falha da N1:** parar o vsftpd (o upload falha e o HTTP continua lendo); parar o Apache (o site cai e o FTP continua); parar o Dovecot (nova consulta IMAP falha e o SMTP continua entregando); tirar a leitura do grupo de um PDF (o FTP lê e o HTTP recusa). O registro segue sintoma, hipótese, diagnóstico, causa, correção e reteste. Na N2, os mesmos efeitos podem ser repetidos pela aba Serviços, e a regressão confere o restart do vsftpd.
 - **Captura:** `tcpdump -ni enp0s8 -w n1-servicos.pcap` com ARP, ICMP, HTTP, FTP (controle e passivas), SMTP, IMAP e SSH. Os protocolos sem TLS mostram o conteúdo e o SSH não. Uma captura assim contém credenciais de teste e, por isso, **não** vai para o repositório.
 - **Recuperação:** restaurar só o arquivo afetado, validar (`apache2ctl configtest`, `postfix check`, `doveconf -n`, `sshd -t`) e reiniciar o serviço correspondente. Snapshot não substitui diagnóstico.
+
+### Conferência no Debian (17/12/2026, `evidencias/n1/verificacao-20261217-0937.txt`)
+
+| Item | Encontrado | Situação |
+|---|---|---|
+| Interfaces | `enp0s3` 10.0.2.15 (NAT, rota padrão via 10.0.2.2), `enp0s8` 192.168.100.10/24, `enp0s9` 192.168.56.10/24 | conforme (a `enp0s9` é da N2) |
+| Gerenciador de rede | `networking` (ifupdown) ativo; NetworkManager e systemd-networkd inativos | conforme: só um mecanismo |
+| Serviços no boot | apache2, vsftpd, postfix, dovecot, ssh, named, kea-dhcp4-server, nginx, console-n2, chrony: todos `enabled` e `active` | conforme |
+| vsftpd | todas as diretivas da seção acima, uma vez cada; `user_list` = `ftpuser`; escuta só em 192.168.100.10:21 | conforme |
+| `/srv/portal/arquivos` | `drwxr-s--- ftpuser portal`; `www-data` no grupo `portal` | conforme (2750 com setgid) |
+| Apache | `arquivos-n1.conf` e `repo-n2.conf` habilitados; `Syntax OK` | conforme |
+| Postfix | `myhostname`, `mydomain`, `myorigin`, `mydestination`, `home_mailbox`, `smtpd_relay_restrictions` e o mapa `clientes-n1` (127/8 e 192.168.100.0/24 OK, resto REJECT); `postfix check` ok | conforme; **`inet_interfaces` estava `all`**: ajustado para `127.0.0.1, 192.168.100.10` |
+| Dovecot 2.4 | `protocols = imap`, `mail_driver = maildir`, `mail_path = ~/Maildir`, `auth_mechanisms = plain login`, `auth_allow_cleartext = yes`; caixas INBOX e Sent em `aluno` e `suporte` | conforme; **escutava em todas as interfaces**: `listen = 127.0.0.1, 192.168.100.10` aplicado |
+| SSH | `sshd -t` ok; `PermitRootLogin no`, `PubkeyAuthentication yes`, `AllowUsers douglas consoleops`, `MaxAuthTries 6`; arquivos `00-n1.conf` e `00-console.conf`; chave ED25519 `SHA256:8isyuAIja5Cw4jB072DNxA7Jeria7QFN8N4LAuclFa0` | conforme. A autenticação por senha continua permitida para a conta administrativa (recurso de recuperação pelo console da VM) |
+| DNS | `site`, `correio` e `ns1` → 192.168.100.10; PTR de .10 → `debian.empresa.test` | **`mail.empresa.test` não existia no BIND** (vinha do `/etc/hosts` da N1): registro criado pelo console |
+| Kea | `kea-dhcp4 -t` ok | conforme |
+| Contas | `douglas` (sudo), `consoleops`, `repoadm`, `ftpuser`, `aluno`, `suporte`, todas sem sudo exceto `douglas`; `consoleops` só com `sudo` em `/usr/local/sbin/console-*` | conforme |
+
+O cliente Lubuntu é conferido pelo uso: o navegador abre `site.empresa.test` pelo nome (DNS) e recebe `.20` do Kea.
 
 ## 0.2 N2 Parte 1 — console integrado
 
