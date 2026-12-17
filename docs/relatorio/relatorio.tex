@@ -1,0 +1,1323 @@
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage[variant=brazilian]{portuguese}
+\setmainfont{TeX Gyre Termes}[Extension=.otf,UprightFont=texgyretermes-regular,BoldFont=texgyretermes-bold,ItalicFont=texgyretermes-italic,BoldItalicFont=texgyretermes-bolditalic]
+\setsansfont{Liberation Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.82]
+\usepackage[left=3cm,top=3cm,right=2cm,bottom=2cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{3pt}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage[font=small,labelsep=endash,justification=centering]{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\usepackage{titlesec}
+\usepackage[titles]{tocloft}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+
+\graphicspath{{img/}}
+\newcommand{\cod}[1]{\texttt{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% ---------- títulos no estilo ABNT
+\titleformat{\chapter}[hang]{\normalfont\bfseries\large}{\thechapter}{0.6em}{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\normalfont\bfseries\normalsize}{\thesection}{0.6em}{\MakeUppercase}
+\titleformat{\subsection}{\normalfont\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalfont\itshape\normalsize}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+
+% ---------- listas e sumário
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\setlength{\cftbeforechapskip}{6pt}
+\renewcommand{\cftfigpresnum}{Figura~}
+\renewcommand{\cfttabpresnum}{Tabela~}
+\setlength{\cftfignumwidth}{5.8em}
+\setlength{\cfttabnumwidth}{5.8em}
+\renewcommand{\cftfigaftersnum}{~--}
+\renewcommand{\cfttabaftersnum}{~--}
+
+% ---------- listagens
+\renewcommand{\lstlistingname}{Listagem}
+\renewcommand{\lstlistlistingname}{Lista de Listagens}
+\lstset{basicstyle=\ttfamily\footnotesize\setstretch{1},frame=single,rulecolor=\color{gray!60},
+  backgroundcolor=\color{gray!6},breaklines=true,columns=fullflexible,keepspaces=true,
+  captionpos=t,aboveskip=8pt,belowskip=8pt,showstringspaces=false,
+  literate={á}{{\'a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ç}{{\c{c}}}1 {õ}{{\~o}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ê}{{\^e}}1 {â}{{\^a}}1 {ú}{{\'u}}1 {→}{{$\to$}}1}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[R]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\hypersetup{pdftitle={Console integrado de serviços de rede: da infraestrutura da N1 ao projeto final da N2},pdfauthor={Douglas Souza Andrade}}
+
+\begin{document}
+
+% =================== CAPA
+\begin{titlepage}
+\centering\singlespacing
+{\large INSTITUTO FEDERAL DE EDUCAÇÃO, CIÊNCIA E TECNOLOGIA DO CEARÁ\\[2pt] CAMPUS ACOPIARA\\[2pt] BACHARELADO EM ENGENHARIA DE SOFTWARE\par}
+\vspace{2.5cm}
+{\large DOUGLAS SOUZA ANDRADE\par}
+\vspace{3cm}
+{\large\bfseries CONSOLE INTEGRADO DE SERVIÇOS DE REDE:\par}
+\vspace{4pt}
+{\large DA INFRAESTRUTURA LINUX DA N1 AO PAINEL WEB AUDITÁVEL\\ COM DNS, DHCP, LABORATÓRIO VIRTUAL E REPOSITÓRIO APT\par}
+\vspace{2.2cm}
+\hspace*{0.45\textwidth}\begin{minipage}{0.55\textwidth}
+\small Relatório técnico apresentado à disciplina de Redes de Computadores II do curso de Bacharelado em Engenharia de Software do Instituto Federal de Educação, Ciência e Tecnologia do Ceará -- Campus Acopiara, como registro das etapas N1 e N2 e requisito para a avaliação do Projeto Final.\par\vspace{10pt}
+Professor: Matias Romario Pinheiro dos Santos.
+\end{minipage}
+\vfill
+{\large ACOPIARA -- CE\\[2pt] 2026\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\setcounter{page}{2}
+
+% =================== RESUMO
+\chapter*{Resumo}
+\addcontentsline{toc}{chapter}{Resumo}
+\begin{singlespace}
+Este relatório reúne todas as etapas do projeto desenvolvido em Redes de Computadores II, da montagem da infraestrutura virtualizada da N1 até a entrega do Projeto Final da N2. Na N1, um servidor Debian 13 com duas interfaces (NAT e rede interna) e um cliente Lubuntu foram configurados no VirtualBox para estudar a pilha TCP/IP em camadas e oferecer os serviços HTTP (Apache), FTP (vsftpd) integrado à publicação web, correio (Postfix e Dovecot) e administração remota por SSH com chave. Na N2, esses serviços passaram a ser operados por um console web em Django, servido por HTTPS através do nginx, que executa ações privilegiadas por SSH com uma conta técnica restrita a scripts validados. O console aplica autorização por perfil (administrador, operador e leitor) no backend, registra cada ação em uma trilha de auditoria imutável, versiona configurações com restauração automática e possui recuperação independente para o próprio SSH. Foram acrescentados quatro incrementos: DNS autoritativo com BIND 9 (zona \cod{empresa.test} e reversa), DHCPv4 com Kea restrito à rede interna e migração controlada do cliente, laboratório virtual sob demanda que clona a imagem \cod{BASE-LINUX-v1} por meio de um agente HTTP autenticado no host e, como serviço exclusivo, um repositório APT assinado (categoria 24). A validação combinou 14 testes automáticos, uma regressão de 59 verificações contra os serviços reais, testes ponta a ponta do laboratório (pronto em 40 a 58 s) e um experimento de desempenho do repositório. As limitações são apresentadas de forma explícita, principalmente a memória de 3,7 GiB do computador físico, que limita o laboratório a uma instância ativa por vez.
+
+\vspace{12pt}\noindent\textbf{Palavras-chave:} administração de redes; Linux; DNS; DHCP; infraestrutura de desktops virtuais; auditoria; Django.
+\end{singlespace}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\begin{singlespace}
+This report covers every stage of the project developed in the Computer Networks II course, from the virtualized infrastructure of the first assessment (N1) to the final project of the second assessment (N2). In N1, a dual-homed Debian 13 server (NAT and internal network) and a Lubuntu client were set up in VirtualBox to study the TCP/IP stack layer by layer and to provide HTTP (Apache), FTP (vsftpd) integrated with web publishing, e-mail (Postfix and Dovecot) and key-based SSH administration. In N2 these services became operated by a Django web console served over HTTPS behind nginx, which runs privileged actions over SSH through a technical account restricted to validated scripts. The console enforces role-based authorization (administrator, operator and reader) in the backend, records every action in an immutable audit trail, versions configuration with automatic rollback and provides independent recovery for SSH itself. Four increments were added: authoritative DNS with BIND 9, Kea DHCPv4 bound to the internal network with a controlled client migration, an on-demand virtual lab that clones the \cod{BASE-LINUX-v1} image through an authenticated HTTP agent on the host and, as the exclusive service, a signed APT repository. Validation combined 14 automated tests, a 59-check regression against the real services, end-to-end lab tests (ready in 40 to 58 s) and a repository performance experiment. Limitations are stated explicitly, mainly the 3.7 GiB host that fits a single lab instance at a time.
+
+\vspace{12pt}\noindent\textbf{Keywords:} network administration; Linux; DNS; DHCP; virtual desktop infrastructure; auditing; Django.
+\end{singlespace}
+
+{\singlespacing
+\renewcommand{\listfigurename}{Lista de Figuras}
+\listoffigures
+\addcontentsline{toc}{chapter}{Lista de Figuras}
+\renewcommand{\listtablename}{Lista de Tabelas}
+\listoftables
+\addcontentsline{toc}{chapter}{Lista de Tabelas}
+\lstlistoflistings
+\addcontentsline{toc}{chapter}{Lista de Listagens}
+}
+
+\chapter*{Lista de Abreviaturas e Siglas}
+\addcontentsline{toc}{chapter}{Lista de Abreviaturas e Siglas}
+{\singlespacing
+\begin{tabular}{@{}p{2.8cm}l@{}}
+ACPI & \textit{Advanced Configuration and Power Interface}\\
+ADR & \textit{Architecture Decision Record} (registro de decisão de arquitetura)\\
+APT & \textit{Advanced Package Tool}\\
+ARP & \textit{Address Resolution Protocol}\\
+CSRF & \textit{Cross-Site Request Forgery}\\
+DHCP & \textit{Dynamic Host Configuration Protocol}\\
+DNS & \textit{Domain Name System}\\
+DORA & \textit{Discover, Offer, Request, Acknowledge}\\
+FTP & \textit{File Transfer Protocol}\\
+GPG & \textit{GNU Privacy Guard}\\
+HMAC & \textit{Hash-based Message Authentication Code}\\
+HTTP(S) & \textit{Hypertext Transfer Protocol (Secure)}\\
+ICMP & \textit{Internet Control Message Protocol}\\
+IFCE & Instituto Federal de Educação, Ciência e Tecnologia do Ceará\\
+IMAP & \textit{Internet Message Access Protocol}\\
+MAC & \textit{Media Access Control} (endereço físico)\\
+NAT & \textit{Network Address Translation}\\
+NTP & \textit{Network Time Protocol}\\
+NXDOMAIN & resposta DNS de nome inexistente\\
+OWASP & \textit{Open Worldwide Application Security Project}\\
+PTR & registro DNS de ponteiro (resolução reversa)\\
+RDP & \textit{Remote Desktop Protocol}\\
+RF / RNF & requisito funcional / requisito não funcional\\
+SHA-256 & \textit{Secure Hash Algorithm} de 256 bits\\
+SMTP & \textit{Simple Mail Transfer Protocol}\\
+SSH & \textit{Secure Shell}\\
+TCP / UDP & \textit{Transmission Control Protocol} / \textit{User Datagram Protocol}\\
+TLS & \textit{Transport Layer Security}\\
+VDI & \textit{Virtual Desktop Infrastructure}\\
+VM & máquina virtual\\
+\end{tabular}}
+
+{\singlespacing
+\renewcommand{\contentsname}{Sumário}
+\tableofcontents}
+
+\cleardoublepage
+\pagenumbering{arabic}
+
+% ===================================================================
+\chapter{Introdução}
+
+A administração de serviços de rede em pequenas organizações costuma depender de comandos digitados manualmente em um terminal e de um conhecimento concentrado em poucas pessoas. Essa forma de trabalho gera erros de operação difíceis de rastrear, alterações sem registro de autoria e procedimentos que não podem ser repetidos com segurança por outra pessoa.
+
+Este relatório descreve a resposta construída para esse problema ao longo da disciplina de Redes de Computadores II, em duas avaliações sucessivas sobre o mesmo ambiente. Na N1, foi montada e compreendida a infraestrutura: uma rede virtual cliente--servidor e os serviços Linux de site, arquivos, correio e acesso remoto. Na N2, essa infraestrutura passou a ser operada por um \textbf{console web integrado}, que executa ações reais no servidor com controle de acesso por perfil, validação antes de cada alteração, restauração automática em caso de erro e uma trilha de auditoria persistente. O Projeto Final acrescentou ao console DNS, DHCP, um laboratório virtual sob demanda e um serviço de rede exclusivo, o repositório de pacotes APT.
+
+\section{Contexto}
+
+O cenário de referência é uma empresa fictícia, \cod{empresa.test}, que mantém serviços de arquivos (FTP), site (HTTP), correio (SMTP/IMAP) e acesso remoto (SSH). O mesmo modelo se aplica ao Campus Acopiara do IFCE: a equipe de TI pode operar a rede dos laboratórios de informática, distribuir endereços e nomes, oferecer desktops Linux padronizados às turmas e publicar ferramentas internas por um repositório confiável, tudo a partir de um único painel e com registro de quem fez cada alteração.
+
+Trata-se de um \textit{protótipo validado em laboratório}, e não de uma implantação em produção. Toda a infraestrutura roda em um único notebook com Windows 11, 8 núcleos lógicos e 3,7 GiB de RAM, que hospeda no VirtualBox o servidor Debian, o cliente Lubuntu, a imagem-base dos desktops e as instâncias criadas sob demanda. Essa limitação de hardware influenciou várias decisões e é discutida ao longo do texto, especialmente nos Capítulos~\ref{cap:lab} e \ref{cap:limites}.
+
+\section{Problema}
+
+Como permitir que usuários autorizados operem os serviços de rede de um servidor Linux, acompanhem sua saúde e consultem evidências, de forma que toda alteração seja validada, reversível e rastreável, sem conceder ao sistema web privilégios irrestritos sobre o servidor?
+
+\section{Objetivos}
+
+\subsection{Objetivo geral}
+
+Construir, sobre a infraestrutura da N1, um console web que opere de forma real e auditável os serviços existentes e os novos serviços de DNS, DHCP, laboratório virtual e repositório de pacotes.
+
+\subsection{Objetivos específicos}
+
+\begin{enumerate}
+\item Montar uma rede virtual com servidor Debian \textit{multihomed} e cliente Lubuntu, compreendendo endereçamento, roteamento, ARP, ICMP e o diagnóstico de falhas em camadas (N1, Parte 1).
+\item Configurar Apache, vsftpd, Postfix, Dovecot e OpenSSH com permissões mínimas e evidências de funcionamento (N1, Parte 2).
+\item Projetar um mockup avançado e implementar o console com login, perfis, visão geral e as abas HTTP, FTP, e-mail, SSH e logs (N2, Parte 1).
+\item Acrescentar auditoria imutável, controle de serviços com tarefas verificadas, configurações versionadas e HTTPS (N2, Parte 2).
+\item Integrar DNS (BIND 9) e DHCP (Kea) ao console e migrar o cliente para DHCP de forma controlada.
+\item Oferecer desktops Linux sob demanda com catálogo, perfis, cotas, capacidade, prontidão e acesso remoto.
+\item Implantar e avaliar um serviço exclusivo, o repositório APT assinado, com teste funcional e experimento de desempenho.
+\item Documentar requisitos, arquitetura, decisões, testes e evidências, e publicar o código em repositório remoto com versão marcada.
+\end{enumerate}
+
+\section{Escopo e entregas}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Etapas do projeto e produtos entregues}\label{tab:etapas}
+\begin{tabularx}{\textwidth}{@{}p{2.7cm}Y@{}}
+\toprule
+\textbf{Etapa} & \textbf{Produto}\\\midrule
+N1 -- Parte 1 & Rede virtual no VirtualBox (NAT + rede interna \cod{lab}), endereçamento estático, rotas, ARP/ICMP, Apache e análise HTTP, classificação de falhas\\
+N1 -- Parte 2 & FTP integrado ao Apache sem programação, correio com Postfix e Dovecot, cliente com Enviados no servidor, SSH por chave, experimentos de falha e captura de tráfego\\
+N2 -- Parte 1 & Mockup avançado e console Django com login, perfis, visão geral, HTTP, FTP, e-mail, SSH e logs\\
+N2 -- Parte 2 e Projeto Final & Auditoria, controle de serviços, configurações versionadas, HTTPS, DNS, DHCP, laboratório virtual, repositório APT, testes, documentação, repositório remoto e roteiro de demonstração\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O código, as migrações, os scripts de implantação, os exemplos de configuração e a documentação técnica estão publicados em \url{https://github.com/douglassouzaandrade/console-n2}, com a versão apresentada marcada pela tag \cod{entrega-final-n2}.
+
+\section{Metodologia de trabalho}
+
+O trabalho foi incremental e sempre sobre o ambiente real. Cada etapa começou pela leitura do enunciado e pelo levantamento do estado atual do servidor; em seguida vieram a configuração ou a implementação, a validação com as ferramentas nativas de cada serviço e o registro das evidências. Os defeitos foram tratados com o mesmo método de diagnóstico aprendido na N1: sintoma, hipótese, verificação por camada, causa, correção e reteste. Na N2, cada funcionalidade nova ganhou um caso na regressão automatizada que roda contra os serviços reais, desfazendo no final as alterações que faz.
+
+\section{Organização do documento}
+
+O Capítulo~\ref{cap:fund} apresenta a fundamentação teórica. Os Capítulos~\ref{cap:n1p1} e \ref{cap:n1p2} descrevem a N1, e o Capítulo~\ref{cap:n2p1} a primeira parte da N2. Os Capítulos~\ref{cap:req} a \ref{cap:impl} tratam de requisitos, infraestrutura, arquitetura e implementação da versão final. Os incrementos estão nos Capítulos~\ref{cap:dnsdhcp} (DNS e DHCP), \ref{cap:lab} (laboratório virtual) e \ref{cap:apt} (serviço exclusivo). O Capítulo~\ref{cap:testes} reúne o plano de testes e as evidências, o Capítulo~\ref{cap:impl-op} a implantação, o Capítulo~\ref{cap:limites} as limitações e o Capítulo~\ref{cap:conc} a conclusão. Os apêndices trazem comandos de verificação, a estrutura do repositório, trechos de evidências, os dados brutos do experimento e o roteiro da demonstração.
+
+% ===================================================================
+\chapter{Fundamentação teórica}\label{cap:fund}
+
+\section{Virtualização e domínios de camada 2}
+
+O VirtualBox oferece vários modos de rede para cada adaptador virtual. No modo \textbf{NAT}, a máquina virtual acessa a rede externa por tradução de endereços feita pelo próprio hipervisor e recebe um endereço privado (10.0.2.0/24) por um DHCP embutido; ela não é alcançável pelas outras VMs. No modo \textbf{rede interna}, as VMs que usam o mesmo nome de rede compartilham um comutador virtual isolado, sem acesso ao host. No modo \textbf{somente hospedeiro} (\textit{host-only}), as VMs e o próprio host compartilham uma rede privada. Estar na mesma sub-rede IP não basta para a comunicação: as máquinas precisam estar no mesmo domínio de camada 2, isto é, na mesma rede interna.
+
+\section{Endereçamento, roteamento e resolução de vizinhança}
+
+Cada interface recebe um endereço IP e uma máscara; o \textit{kernel} cria automaticamente uma rota conectada para a sub-rede da interface e escolhe, para cada destino, a rota de prefixo mais longo. Uma máquina com duas interfaces (\textit{multihomed}) pode alcançar redes diferentes sem rotear entre elas. Dentro do mesmo enlace, o ARP descobre o endereço MAC correspondente ao IP de destino, e a tabela de vizinhos guarda esse mapeamento. O ICMP é usado para teste de alcance (\cod{ping}) e para mensagens de erro como \textit{destination unreachable}.
+
+\section{Transporte e diagnóstico de falhas}
+
+A distinção entre as mensagens de erro permite localizar a falha. \textit{Network is unreachable} indica ausência de rota; \textit{Destination Host Unreachable} indica que o destino está na mesma sub-rede, mas não respondeu ao ARP; \textit{Connection refused} indica que o host respondeu, mas nenhum processo escuta na porta; \textit{Connection timed out} indica pacotes descartados no caminho, por exemplo por um firewall. O diagnóstico em camadas percorre esses níveis de baixo para cima antes de culpar a aplicação.
+
+\section{Serviços de aplicação da N1}
+
+O \textbf{HTTP} é um protocolo de requisição e resposta sobre TCP, servido aqui pelo Apache. O \textbf{FTP} usa uma conexão de controle (porta 21) e conexões de dados, que no modo passivo são abertas pelo cliente em portas indicadas pelo servidor. No correio, o \textbf{SMTP} transporta e entrega mensagens (Postfix), enquanto o \textbf{IMAP} permite ao cliente ler e organizar as caixas no servidor (Dovecot), inclusive a pasta de enviados. O \textbf{SSH} fornece um canal cifrado para administração; a autenticação por chave pública dispensa senhas trafegando, e a impressão digital da chave do servidor protege contra servidores falsos.
+
+\section{Resolução de nomes com DNS}
+
+O DNS associa nomes a registros. Um servidor \textbf{autoritativo} responde pelos registros de uma zona, como \cod{empresa.test}, descritos em um arquivo com registro SOA, servidores de nomes (NS) e registros A, CNAME e MX. O número de série do SOA precisa aumentar a cada alteração para que mudanças sejam reconhecidas. A zona reversa (\cod{100.168.192.in-addr.arpa}) usa registros PTR para resolver endereço em nome. Uma consulta a nome inexistente retorna NXDOMAIN.
+
+\section{Configuração automática de endereços com DHCP}
+
+O DHCPv4 entrega endereço, máscara, servidor DNS e domínio a um cliente por meio da troca DORA: \textit{Discover} (difusão do cliente), \textit{Offer} (oferta do servidor), \textit{Request} (pedido) e \textit{Acknowledge} (confirmação). O endereço é emprestado por um tempo (concessão) e renovado antes de expirar. Uma \textbf{reserva} é uma regra que associa um MAC a um IP fixo; ela não revoga uma concessão já ativa, que só muda quando o cliente renova ou pede um endereço de novo. Dois servidores DHCP no mesmo segmento geram conflitos, por isso o serviço deve escutar somente na interface correta.
+
+\section{Infraestrutura de desktops virtuais}
+
+Em uma VDI, desktops são criados a partir de uma imagem-base e entregues sob demanda. Os \textbf{clones vinculados} compartilham o disco da imagem (congelado em um \textit{snapshot}) e gravam apenas as diferenças, o que reduz o tempo de criação e o espaço em disco. Cada clone precisa de identidade própria (nome, \textit{machine-id}, chaves SSH, MAC) e de uma verificação de prontidão: o estado ``ligada'' no hipervisor não garante que o acesso remoto funcione. O acesso é feito por RDP, aqui com o xrdp no convidado.
+
+\section{Repositórios APT e assinatura}
+
+Um repositório APT publica pacotes \cod{.deb} e índices (\cod{Packages}, \cod{Release}). O arquivo \cod{Release} é assinado com GPG (\cod{InRelease}) e contém os hashes dos índices, que por sua vez contêm os hashes de cada pacote. O cliente confia em uma chave específica (opção \cod{signed-by}) e recusa índices sem assinatura válida ou pacotes cujo hash não confere. As assinaturas têm validade temporal, o que torna os relógios coerentes um requisito.
+
+\section{Segurança de aplicações web}
+
+O OWASP destaca riscos diretamente ligados a um painel administrativo: controle de acesso quebrado (autorização só na interface e não no servidor), gerenciamento inseguro de sessões, injeção de comandos quando texto do usuário compõe uma linha de comando e registro insuficiente de eventos. As contramedidas adotadas foram autorização no backend em cada requisição, sessões com expiração e cookies seguros, listas fechadas de ações executadas por scripts que validam de novo os argumentos e uma trilha de auditoria imutável.
+
+\section{Engenharia de software aplicada}
+
+Foram usados requisitos funcionais e não funcionais com critérios de aceitação, casos de uso, rastreabilidade entre requisito, componente, teste e evidência, registros de decisão de arquitetura (ADR) e testes em níveis: unidade com dublês, regressão contra o ambiente real e testes ponta a ponta.
+
+% ===================================================================
+\chapter{N1 -- Parte 1: infraestrutura de rede e servidor web}\label{cap:n1p1}
+
+A primeira etapa montou o ambiente experimental com o Debian 13 como servidor \textit{multihomed} e o Ubuntu (na variante Lubuntu) como cliente, para estudar a pilha de rede de baixo para cima: virtualização e camada 2, endereçamento e roteamento IP, resolução de vizinhança, transporte TCP e o serviço de aplicação HTTP.
+
+\section{Configuração no VirtualBox}
+
+\begin{itemize}
+\item \textbf{Servidor Debian:} Adaptador 1 em NAT, para atualizações e acesso à Internet; Adaptador 2 em rede interna com o nome \cod{lab}; cabo conectado.
+\item \textbf{Cliente Ubuntu:} Adaptador 1 em rede interna com exatamente o mesmo nome \cod{lab}; cabo conectado.
+\end{itemize}
+
+\section{Endereçamento e rotas}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Endereços da N1}\label{tab:end-n1}
+\begin{tabularx}{\textwidth}{@{}llY@{}}
+\toprule
+\textbf{Máquina / interface} & \textbf{Endereço} & \textbf{Observação}\\\midrule
+Debian \cod{enp0s3} (NAT) & 10.0.2.15 (DHCP do NAT) & rota padrão via 10.0.2.2\\
+Debian \cod{enp0s8} (\cod{lab}) & 192.168.100.10/24 & estático em \cod{/etc/network/interfaces}\\
+Lubuntu \cod{enp0s3} (\cod{lab}) & 192.168.100.20/24 & estático no NetworkManager\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O Debian alcança o cliente pela rota conectada \cod{192.168.100.0/24 dev enp0s8} e a Internet pela rota padrão da NAT. Não existe gateway na rede \cod{lab} e o Debian não roteia entre as redes. Os endereços foram gravados no gerenciador de rede de cada máquina (ifupdown no Debian e NetworkManager no Lubuntu), e não com \cod{ip addr add}, que se perde a cada reinício. Em cada máquina foi mantido um único mecanismo de gerência de rede ativo, para evitar que dois serviços disputem a mesma interface.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{n1-ip-estatico.jpg}
+\caption{Cliente Lubuntu na N1: NetworkManager ativo, systemd-networkd inativo e endereço estático 192.168.100.20/24}\label{fig:n1-ip}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{n1-netplan-manual.jpg}
+\caption{Arquivo de rede gerado pelo NetworkManager e método IPv4 manual da conexão do cliente}\label{fig:n1-netplan}
+\end{figure}
+
+\section{Conectividade, ARP e ICMP}
+
+Com os endereços aplicados, a conectividade foi conferida em camadas: tabela de vizinhos (\cod{ip neigh}) com o MAC do Debian no estado \textit{REACHABLE} depois do primeiro \cod{ping}, troca ARP seguida de ICMP e distinção entre conectividade IP e resolução de nomes. Nesta etapa os nomes vinham do \cod{/etc/hosts} do cliente, com a linha \cod{192.168.100.10 site.empresa.test mail.empresa.test}.
+
+\section{Servidor HTTP com Apache}
+
+O Apache foi instalado no Debian para publicar o site da empresa em \cod{site.empresa.test}. A análise HTTP foi feita com \cod{curl -v}, observando a linha de status, os cabeçalhos e o corpo, e a camada de transporte foi testada com conexões à porta 80. Esse mesmo site continuou no ar até a entrega final e passou a ser testado pela aba HTTP do console.
+
+\section{Interpretação sistemática de falhas}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Classificação de falhas usada no diagnóstico}\label{tab:falhas}
+\begin{tabularx}{\textwidth}{@{}p{4.3cm}p{2.6cm}Y@{}}
+\toprule
+\textbf{Mensagem} & \textbf{Camada} & \textbf{Causa investigada}\\\midrule
+Network is unreachable & rede (IP) & sem rota para o destino ou interface sem endereço\\
+Destination Host Unreachable & enlace / ARP & destino na mesma sub-rede sem resposta ARP (outra rede interna, VM desligada)\\
+Connection refused & transporte & host alcançável, mas serviço parado\\
+Connection timed out & transporte / filtro & pacotes descartados pelo caminho ou serviço sem resposta\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O mesmo método foi reaproveitado na N2. Um exemplo: quando o agente do laboratório estava parado, o firewall do Windows descartava a conexão e o console via apenas \textit{timeout}, o que levou a acrescentar um teste de conexão para separar ``agente fora do ar'' de ``pedido enviado e sem resposta'' (Seção~\ref{sec:lab-rec}).
+
+% ===================================================================
+\chapter{N1 -- Parte 2: servidores Linux}\label{cap:n1p2}
+
+A segunda parte da N1 manteve a rede da Parte 1 e concentrou-se nos servidores. O mapa final ficou como na Tabela~\ref{tab:mapa}.
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Mapa dos serviços da N1}\label{tab:mapa}
+\begin{tabularx}{\textwidth}{@{}llY@{}}
+\toprule
+\textbf{Serviço} & \textbf{Portas} & \textbf{Papel}\\\midrule
+Apache & 80 & site da empresa e listagem \cod{/arquivos/}\\
+vsftpd & 21 e passivas 30000--30010 & envio e download da conta \cod{ftpuser}\\
+Postfix & 25 & entrega interna para \cod{empresa.test}\\
+Dovecot & 143 & leitura IMAP das caixas Maildir e pasta Enviados\\
+OpenSSH & 22 & administração remota por chave\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{FTP e armazenamento compartilhado}
+
+O diretório \cod{/srv/portal} pertence ao root com modo 755 e não é gravável. Dentro dele, \cod{/srv/portal/arquivos} pertence a \cod{ftpuser:portal} com modo \textbf{2750}: o bit \textit{setgid} faz os arquivos novos herdarem o grupo \cod{portal}. O usuário \cod{www-data}, do Apache, pertence ao grupo \cod{portal} e por isso lê os arquivos, mas não grava. O vsftpd foi configurado para escutar somente em 192.168.100.10, sem acesso anônimo, com \cod{chroot\_local\_user}, \cod{local\_root=/srv/portal}, \cod{local\_umask=027} (arquivos criados com 640), modo passivo nas portas 30000 a 30010 e apenas \cod{ftpuser} na lista de usuários permitidos.
+
+\section{Integração FTP--Apache sem programação}
+
+O Apache publica o mesmo diretório por um \cod{Alias /arquivos/}, com listagem automática restrita à rede 192.168.100.0/24. Apenas nomes simples com extensão pdf, txt, png, jpg ou jpeg são servidos como arquivo estático (\cod{SetHandler default-handler}); scripts nunca são executados. A prova da integração foi enviar um arquivo pelo FTP, encontrá-lo em \cod{http://site.empresa.test/arquivos/} e comparar três SHA-256 (original, cópia baixada por FTP e cópia baixada por HTTP), que coincidiram. Também se confirmou que \cod{sudo -u www-data test -r} retorna 0 e que o teste de escrita no diretório falha.
+
+\section{Correio: Postfix e Dovecot}
+
+As contas \cod{aluno} e \cod{suporte} receberam caixas \cod{\textasciitilde/Maildir} com modo 700. O Postfix foi configurado com \cod{myhostname = mail.empresa.test}, \cod{mydomain = empresa.test} e \cod{home\_mailbox = Maildir/}, sem \textit{relay} (\cod{reject\_unauth\_destination}) e aceitando clientes apenas de 127.0.0.0/8 e 192.168.100.0/24 por um mapa CIDR. O Dovecot 2.4 ficou com \cod{protocols = imap}, \cod{mail\_driver = maildir} e autenticação em texto claro aceita apenas nesta rede isolada.
+
+\section{Cliente de e-mail e histórico no servidor}
+
+No Lubuntu, o Thunderbird foi configurado com as duas contas (IMAP 143 e SMTP 25) e com a cópia das mensagens enviadas na pasta \textbf{Enviados do servidor IMAP}, e não em pastas locais. Aceitação, fila, entrega e cópia em Enviados foram tratadas como evidências distintas, conferidas com \cod{postqueue -p}, \cod{doveadm search} e \cod{doveadm mailbox list}.
+
+\section{SSH: administração remota}
+
+A conta administrativa acessa o Debian por chave ed25519 com frase-senha. Antes da primeira conexão, a impressão digital da chave do servidor foi conferida no console da VM com \cod{ssh-keygen -lf}. O arquivo \cod{/etc/ssh/sshd\_config.d/00-n1.conf} define \cod{PermitRootLogin no}, \cod{PubkeyAuthentication yes} e \cod{AllowUsers}. A alteração foi validada com \cod{sshd -t} e \cod{sshd -T} antes do \cod{reload}, mantendo uma sessão aberta até a segunda conexão funcionar.
+
+\section{Experimentos de falha, captura e recuperação}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Experimentos de falha da N1}\label{tab:exp-n1}
+\begin{tabularx}{\textwidth}{@{}p{5.2cm}Y@{}}
+\toprule
+\textbf{Experimento} & \textbf{Efeito observado}\\\midrule
+Parar o vsftpd & o envio falha e o HTTP continua lendo os arquivos já publicados\\
+Parar o Apache & o site cai e o FTP continua funcionando\\
+Parar o Dovecot & nova consulta IMAP falha e o SMTP continua entregando\\
+Retirar a leitura do grupo de um PDF & o FTP continua lendo e o HTTP responde 403\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Uma captura com \cod{tcpdump -ni enp0s8} mostrou ARP, ICMP, HTTP, FTP (controle e portas passivas), SMTP, IMAP e SSH: nos protocolos sem TLS o conteúdo aparece legível, e no SSH não. Como a captura contém credenciais de teste, ela não foi publicada no repositório. A recuperação seguiu o princípio de restaurar somente o arquivo afetado, validar (\cod{apache2ctl configtest}, \cod{postfix check}, \cod{doveconf -n}, \cod{sshd -t}) e reiniciar apenas o serviço correspondente; um \textit{snapshot} não substitui o diagnóstico.
+
+% ===================================================================
+\chapter{N2 -- Parte 1: console integrado}\label{cap:n2p1}
+
+A N2 transformou a administração manual em um sistema web centralizado sobre os serviços existentes, sem reinstalar nada: as mesmas VMs, a mesma rede interna e os mesmos serviços da N1.
+
+\section{Mockup avançado}
+
+O mockup (\cod{docs/mockup/mockup-console-n2.html}) definiu o padrão visual antes da implementação: menu lateral, servidor selecionado sempre visível, estados indicados por texto além da cor, e telas de login (com os estados de autenticação inválida e sessão expirada), visão geral, arquivos, e-mail, SSH e logs técnicos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{mockup.png}
+\caption{Mockup avançado: tela de login com os estados inicial, autenticação inválida e sessão expirada}\label{fig:mockup}
+\end{figure}
+
+\section{Arquitetura da Parte 1}
+
+A aplicação foi escrita em Python com o \textit{framework} Django e persistência em SQLite. Uma camada de integração fala diretamente os protocolos dos serviços (\cod{ftplib}, \cod{smtplib}, \cod{imaplib}, \cod{paramiko}), sem montar comandos de \textit{shell} com texto digitado pelo usuário. Os perfis administrador, operador e leitor são verificados no servidor.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{arquitetura.png}
+\caption{Arquitetura do console na Parte 1}\label{fig:arq-p1}
+\end{figure}
+
+\section{Funcionalidades}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Funcionalidades da Parte 1}\label{tab:func-p1}
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}Yp{3cm}@{}}
+\toprule
+\textbf{Tela} & \textbf{O que faz} & \textbf{Integração}\\\midrule
+Visão geral & CPU, memória, disco, uptime, estado de cada serviço, gráfico com amostras reais e aviso de dados desatualizados & \cod{psutil}, \cod{systemctl}\\
+HTTP & estado do Apache, código, duração e instante do teste & \cod{urllib}\\
+Arquivos & envio transferido ao vsftpd por FTP, listagem, download e hash conferido & \cod{ftplib}\\
+E-mail & envio SMTP, leitura IMAP e cópia em Enviados; distingue falha de envio de falha ao salvar a cópia & \cod{smtplib}, \cod{imaplib}\\
+SSH & conexão com identidade verificada; altera e restaura o \textit{hostname} por operação predefinida & \cod{paramiko} + script restrito\\
+Logs & lista fixa de serviços e limite de linhas & script restrito\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+As credenciais (chave SSH da conta técnica \cod{consoleops} e senhas de teste) ficam no arquivo \cod{.env} e na pasta \cod{chaves/}, fora do controle de versão e nunca enviadas ao navegador.
+
+% ===================================================================
+\chapter{Visão, requisitos e rastreabilidade}\label{cap:req}
+
+\section{Visão do produto}
+
+\subsection{Público-alvo}
+\begin{itemize}
+\item \textbf{Administrador:} responsável pelo servidor; altera configurações e gerencia usuários.
+\item \textbf{Operador:} executa a rotina: iniciar e parar serviços, enviar arquivos e mensagens de teste, publicar pacotes.
+\item \textbf{Leitor:} acompanha métricas, logs e estado, sem alterar nada.
+\item \textbf{Usuário do laboratório:} solicita um desktop virtual.
+\end{itemize}
+
+\subsection{Restrições}
+O console roda no próprio Debian, mas frontend, backend, executor e camada remota têm responsabilidades separadas. Os serviços legados sem TLS (HTTP 80, FTP 21, SMTP 25 e IMAP 143) ficam restritos à rede interna; o console e a comunicação administrativa usam HTTPS e SSH. Os dados são fictícios e as credenciais, descartáveis de laboratório.
+
+\section{Requisitos funcionais}
+
+\begin{longtable}{@{}p{2cm}p{6.4cm}p{6cm}@{}}
+\caption{Requisitos funcionais (prioridade A = obrigatório)}\label{tab:rf}\\
+\toprule
+\textbf{ID} & \textbf{Requisito} & \textbf{Critério de aceitação}\\\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requisito} & \textbf{Critério de aceitação}\\\midrule\endhead
+\small RF-ACE-01 & \small Autenticar e exibir o perfil & \small login inválido mostra mensagem sem detalhes internos\\
+\small RF-ACE-02 & \small Autorizar por perfil em cada requisição & \small leitor recebe 403 em escrita mesmo por acesso direto\\
+\small RF-ACE-03 & \small Limitar tentativas de login & \small 5 falhas por usuário ou 10 por IP em 5 min bloqueiam\\
+\small RF-ACE-04 & \small Expirar sessão & \small 15 min de inatividade ou 8 h totais\\
+\small RF-MON-01 & \small Métricas com horário e origem & \small valores próximos de \cod{free}, \cod{df}, \cod{uptime}\\
+\small RF-SRV-01 & \small Iniciar, parar e reiniciar serviços & \small sucesso só depois de verificar estado e porta\\
+\small RF-SRV-02 & \small Configuração básica versionada & \small fora da faixa recusado; validação falha preserva a anterior\\
+\small RF-FTP-01 & \small Enviar, listar e baixar arquivos & \small hash enviado = recuperado = publicado\\
+\small RF-MAIL-01 & \small SMTP, IMAP e Enviados & \small aceite, entrega e cópia como evidências distintas\\
+\small RF-MAIL-03 & \small Caixas atribuídas por usuário & \small caixa não atribuída responde 403 auditado\\
+\small RF-SSH-02 & \small Controlar o SSH com recuperação independente & \small parado pelo painel, volta sozinho\\
+\small RF-SSH-03 & \small \cod{MaxAuthTries} com confirmação & \small sem nova conexão confirmada, reversão em 90 s\\
+\small RF-AUD-01 & \small Trilha imutável & \small UPDATE e DELETE bloqueados\\
+\small RF-DNS-01/02 & \small Registros DNS validados e versionados & \small cliente resolve a versão aplicada; NXDOMAIN após remover\\
+\small RF-DHCP-01/02 & \small Concessões e reservas & \small conflitos recusados; reserva observada após renovação\\
+\small RF-VDI-01 a 06 & \small Catálogo, ciclo de vida, cota, recuperação, isolamento e acesso remoto & \small ver Capítulo~\ref{cap:lab}\\
+\small RF-EXT-01/02 & \small Publicar pacotes e verificar integridade & \small cliente instala; adulteração detectada e recusada\\
+\bottomrule
+\end{longtable}
+
+\section{Requisitos não funcionais}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Requisitos não funcionais}\label{tab:rnf}
+\begin{tabularx}{\textwidth}{@{}p{1.6cm}p{4.2cm}Y@{}}
+\toprule
+\textbf{ID} & \textbf{Requisito} & \textbf{Critério}\\\midrule
+RNF-01 & HTTPS no console & nginx com TLS na porta 8443; Django só em 127.0.0.1\\
+RNF-02 & Cookies seguros & \cod{Secure}, \cod{HttpOnly}, \cod{SameSite=Lax} e CSRF\\
+RNF-03 & Segredos fora do Git & \cod{.env} e \cod{chaves/} ignorados; exemplo com valores fictícios\\
+RNF-04 & Privilégio mínimo & conta técnica só executa scripts restritos por \cod{sudo}\\
+RNF-05 & Identidade do servidor SSH & impressão digital fixa; divergência recusa a conexão\\
+RNF-06 & Atualização & métricas a cada 5 s\\
+RNF-07 & Acessibilidade & rótulos, estado por texto além da cor, teclado\\
+RNF-09 & Produção & \cod{DEBUG=False} e \cod{SECRET\_KEY} no \cod{.env}\\
+RNF-10 & Relógios coerentes & Debian acerta o relógio pela hora do host a cada minuto\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Casos de uso}
+
+\begin{itemize}
+\item \textbf{UC-01 Alterar registro DNS.} O administrador informa nome, tipo e valor; o script restrito valida, incrementa o serial, verifica com \cod{named-checkzone}, guarda a versão anterior e recarrega. Valor inválido é recusado sem tocar na zona.
+\item \textbf{UC-02 Criar reserva DHCP.} O administrador informa MAC e IP fora da faixa dinâmica; o script valida, copia, testa com \cod{kea-dhcp4 -t}, troca o arquivo de forma atômica e reinicia. IP de infraestrutura, da faixa dinâmica ou duplicado é recusado.
+\item \textbf{UC-03 Solicitar desktop virtual.} O usuário escolhe imagem e perfil; o backend reserva capacidade e cota numa transação; o agente clona e liga a VM; o console confere a prontidão e gera uma senha RDP de uso único.
+\item \textbf{UC-04 Publicar pacote.} O operador envia o \cod{.deb}; o arquivo é validado no navegador, no backend e no script restrito, incluído com assinatura e conferido pelo hash nas duas pontas.
+\item \textbf{UC-05 Consultar auditoria.} O administrador consulta tudo, o operador só as próprias ações e o leitor recebe 403, registrado como \cod{negado}.
+\end{itemize}
+
+\section{Rastreabilidade}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Exemplos de rastreabilidade entre requisito, componente, teste e evidência}\label{tab:rastreab}
+\begin{tabularx}{\textwidth}{@{}p{1.9cm}p{4.3cm}p{1.7cm}Y@{}}
+\toprule
+\textbf{Requisito} & \textbf{Componente} & \textbf{Teste} & \textbf{Evidência}\\\midrule
+RF-ACE-02 & \cod{painel/permissoes.py} & T-SEG & 403 do leitor e evento \cod{negado}\\
+RF-SSH-02 & \cod{console-servico} + timer & T-SSH & SSH de volta em 123 s\\
+RF-DNS-01 & \cod{console-dns} & T-DNS-01 & \cod{dig} UDP e TCP com a resposta aplicada\\
+RF-VDI-03 & \cod{laboratorio/servico.py} & T-VDI-02 & mesma instância; recusas 409\\
+RF-VDI-06 & \cod{views.\_obter} & T-VDI-04 & 404, 403 e 6 eventos \cod{negado}\\
+RF-EXT-02 & \cod{console-repo} & T-EXT-02 & cliente recusou o pacote adulterado\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ===================================================================
+\chapter{Infraestrutura e topologia}\label{cap:infra}
+
+\section{Host físico e máquinas virtuais}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Máquinas do ambiente}\label{tab:vms}
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}p{5cm}Y@{}}
+\toprule
+\textbf{Máquina} & \textbf{Sistema e recursos} & \textbf{Papel}\\\midrule
+Host & Windows 11, 8 núcleos lógicos, 3,7 GiB, VirtualBox 7.2.16 & hipervisor, agente do laboratório e terminal RDP\\
+\cod{Debian} & Debian 13 (trixie), 768 MB & servidor de todos os serviços e do console\\
+\cod{Lubuntu} & Lubuntu 26.04.1 LTS, 1024 MB & cliente da rede interna\\
+\cod{BASE-LINUX-v1} & Lubuntu 26.04 generalizado, LXQt, xrdp, 1 vCPU, 1024 MB & imagem-base, sempre desligada, \textit{snapshot} \cod{v1}\\
+\cod{LAB-<login>-<hex>} & clones vinculados, 1 ou 2 vCPU, 768 ou 1024 MB & desktops sob demanda\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Redes e endereços}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Redes, interfaces e endereços da versão final}\label{tab:redes}
+\begin{tabularx}{\textwidth}{@{}p{3cm}p{3.6cm}Y@{}}
+\toprule
+\textbf{Rede} & \textbf{Sub-rede} & \textbf{Participantes}\\\midrule
+\cod{lab} (interna) & 192.168.100.0/24 & Debian \cod{enp0s8} (.10), Lubuntu (.20 por reserva DHCP)\\
+\textit{host-only} & 192.168.56.0/24 & host (.1), Debian \cod{enp0s9} (.10), instâncias (.101 em diante)\\
+NAT & 10.0.2.0/24 & Debian \cod{enp0s3}, só atualizações e SSH a partir do host (127.0.0.1:2222)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Na rede \cod{lab}, o endereço .10 é de infraestrutura e protegido, as reservas ficam fora do pool (por exemplo, .20) e o pool dinâmico do Kea vai de .100 a .150. A interface \textit{host-only} foi acrescentada ao Debian na N2 apenas para a comunicação com o agente do laboratório e com os desktops.
+
+\section{Serviços e portas}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Serviços, portas e quem acessa}\label{tab:portas}
+\begin{tabularx}{\textwidth}{@{}p{4cm}p{4.4cm}Y@{}}
+\toprule
+\textbf{Serviço} & \textbf{Porta e endereço} & \textbf{Quem acessa}\\\midrule
+Console (nginx + TLS) & 8443 em .100.10 e .56.10 & navegadores\\
+Django & 8000 em 127.0.0.1 & só o nginx\\
+Apache & 80 & rede \cod{lab}\\
+vsftpd & 21 em 192.168.100.10 & backend do console\\
+Postfix / Dovecot & 25 e 143 em 127.0.0.1 e .100.10 & backend e clientes de teste\\
+BIND 9 & 53 UDP/TCP & rede \cod{lab}\\
+Kea DHCPv4 & 67 UDP em \cod{enp0s8} & rede \cod{lab}\\
+OpenSSH & 22 & \cod{consoleops} (chave) e administração\\
+chrony (NTP) & 123 UDP & rede \cod{lab} e \textit{host-only}\\
+Agente do laboratório & 8770 em 192.168.56.1 & somente 192.168.56.10, com HMAC\\
+xrdp / SSH \cod{provisor} & 3389 / 22 nas instâncias & host (RDP) / console (SSH)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Dependências entre serviços}
+
+O console depende do SSH (executor) e dos serviços que administra. O laboratório depende também do agente do host e da rede \textit{host-only}. O agente aceita apenas pedidos com carimbo de tempo de $\pm$60 s; por isso o Debian acerta o relógio pela hora do host a cada minuto (\cod{lab-relogio-host.timer}). Sem isso, um Debian que voltou de ``estado salvo'' ficava horas atrasado e as operações ficavam aguardando o agente. O índice do repositório APT também é assinado com validade, e o chrony do Debian serve a hora para a rede \cod{lab}.
+
+\section{O que mudou desde a N1}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Mudanças na infraestrutura entre a N1 e a entrega final}\label{tab:mudancas}
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}p{3.6cm}Y@{}}
+\toprule
+\textbf{Item} & \textbf{N1} & \textbf{Entrega final}\\\midrule
+Endereço do Lubuntu & estático & DHCP do Kea com reserva .20\\
+Nomes no cliente & \cod{/etc/hosts} & BIND no Debian\\
+Placas do Debian & NAT + \cod{lab} & + \textit{host-only} 192.168.56.10\\
+Console & -- & nginx com TLS + Django\\
+VMs & Debian e Lubuntu & + \cod{BASE-LINUX-v1} e instâncias \cod{LAB-*}\\
+Host & VirtualBox & + Python 3.13, agente, regra de firewall, Windows App\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ===================================================================
+\chapter{Arquitetura}\label{cap:arq}
+
+\section{Componentes}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{arq-final.png}
+\caption{Arquitetura final do console e canais de comunicação}\label{fig:arq-final}
+\end{figure}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Componentes e responsabilidades}\label{tab:comp}
+\begin{tabularx}{\textwidth}{@{}p{3cm}p{3.8cm}Y@{}}
+\toprule
+\textbf{Camada} & \textbf{Componente} & \textbf{Responsabilidade}\\\midrule
+Frontend & templates Django e JavaScript sem \textit{framework}, Chart.js local & telas, confirmações com consequência, acompanhamento de tarefas a cada 5 s\\
+Borda & nginx com TLS & HTTPS, redirecionamento http$\to$https, arquivos estáticos\\
+Backend & Django (\cod{painel}, \cod{laboratorio}) & autenticação, autorização, validação, auditoria, API JSON\\
+Executor & \cod{painel/ssh.py} + scripts \cod{console-*} & operações privilegiadas com lista fechada de ações\\
+Tarefas & \cod{painel/tarefas.py} & execução assíncrona com confirmação e reconciliação\\
+Laboratório & \cod{servico.py}, \cod{agente.py}, \cod{convidado.py} & máquina de estados, capacidade, cotas, prontidão, limpeza\\
+Agente do host & \cod{agente\_lab.py} (Windows) & única ponte para o \cod{VBoxManage}\\
+Persistência & SQLite & usuários, auditoria, tarefas, versões, laboratório\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Fronteiras de confiança}
+
+O sistema tem cinco zonas: o navegador (não confiável), o console (Django como usuário comum), o root no Debian (scripts restritos), o host Windows (agente) e os desktops. Cada fronteira valida de novo o que recebe: o navegador valida por comodidade, o Django por segurança, os scripts restritos por defesa em profundidade e o agente confere nome, descrição e prefixo da VM antes de qualquer comando do VirtualBox.
+
+\section{Fluxo de uma alteração}
+
+\begin{enumerate}
+\item Autenticar o usuário, autorizar ação e recurso e validar os parâmetros.
+\item Registrar a solicitação com identificador antes da execução, impedindo repetição acidental e operações concorrentes no mesmo serviço.
+\item Executar por SSH com a conta \cod{consoleops}, que só pode usar \cod{sudo} nos scripts \cod{/usr/local/sbin/console-*}.
+\item No script: validar de novo, guardar a versão anterior, testar a configuração com a ferramenta nativa e restaurar sozinho em caso de falha.
+\item Confirmar o resultado (estado no systemd e porta) antes de marcar a tarefa como concluída; sem resposta, o resultado é ``desconhecido'' e o estado é reconciliado antes de nova tentativa.
+\item Registrar o evento na auditoria com usuário, perfil, recurso, resultado e correlação.
+\end{enumerate}
+
+\section{Modelo de dados}
+
+Os dados da aplicação ficam em SQLite: usuários e grupos (\cod{administrador}, \cod{operador}, \cod{leitor}, \cod{caixa\_aluno}, \cod{caixa\_suporte}), \cod{Evento} (auditoria), \cod{Tarefa}, \cod{ConfigVersao}, \cod{DnsVersao} e, no laboratório, \cod{Imagem}, \cod{Perfil}, \cod{Capacidade}, \cod{Cota}, \cod{Instancia} e \cod{Transicao}. A configuração dos serviços continua nos arquivos de cada serviço; as versões ficam em \cod{/var/lib/console-*} e o banco guarda apenas o índice (quem, quando, de e para). As concessões DHCP pertencem ao Kea e o console apenas as lê.
+
+\section{Contrato da API do agente}
+
+O agente expõe \cod{GET /v1/saude}, \cod{GET /v1/inventario}, \cod{POST /v1/instancias}, \cod{GET /v1/instancias/<nome>}, \cod{POST .../iniciar|desligar} e \cod{DELETE /v1/instancias/<nome>}. Cada pedido leva carimbo de tempo, \textit{nonce} e assinatura HMAC-SHA256 de método, caminho, tempo, \textit{nonce} e hash do corpo (Listagem~\ref{lst:hmac}). O agente recusa origem diferente de 192.168.56.10 (403), assinatura inválida, carimbo fora de $\pm$60 s ou \textit{nonce} repetido (401) e corpo acima de 4 KiB (413).
+
+\begin{lstlisting}[language=Python,caption={Assinatura dos pedidos ao agente do host (\cod{laboratorio/agente.py}, trecho)},label={lst:hmac}]
+def chamar(metodo, caminho, dados=None, timeout=20):
+    corpo = json.dumps(dados).encode() if dados is not None else b""
+    ts, nonce = str(int(time.time())), secrets.token_hex(16)
+    msg = f"{metodo}\n{caminho}\n{ts}\n{nonce}\n{hashlib.sha256(corpo).hexdigest()}".encode()
+    req = urllib.request.Request(URL + caminho, data=corpo or None, method=metodo, headers={
+        "Content-Type": "application/json", "X-Lab-Ts": ts, "X-Lab-Nonce": nonce,
+        "X-Lab-Assinatura": hmac.new(_segredo(), msg, hashlib.sha256).hexdigest()})
+    _conectavel()   # separa "agente fora do ar" de "pedido sem resposta"
+\end{lstlisting}
+
+\section{Perfis e matriz de permissões}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Matriz de permissões verificada no backend}\label{tab:perm}
+\begin{tabularx}{\textwidth}{@{}Yp{2.6cm}p{2.6cm}p{1.4cm}@{}}
+\toprule
+\textbf{Ação} & \textbf{Administrador} & \textbf{Operador} & \textbf{Leitor}\\\midrule
+Consultar métricas, estado e logs & sim & sim & sim\\
+Iniciar, parar e reiniciar serviços (inclui SSH) & sim & sim & 403\\
+Alterar e restaurar configurações e \textit{hostname} & sim & 403 & 403\\
+Enviar arquivo, e-mail e publicar pacote & sim & sim & 403\\
+DNS: criar, alterar, remover, restaurar & sim & sim & 403\\
+DHCP: reservas e restauração; remover pacote & sim & 403 & 403\\
+Laboratório: solicitar, ligar, desligar, excluir & qualquer instância & só as próprias & 403\\
+Ler e-mail & caixas atribuídas & caixas atribuídas & caixas atribuídas\\
+Auditoria & global & próprias ações & 403\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Desenho da auditoria}
+
+Cada evento registra usuário, perfil, recurso, ação, instante, resultado (\cod{ok}, \cod{falha} ou \cod{negado}), correlação (um identificador por requisição) e o IP real do cliente. O detalhe é curto e nunca contém segredos: as senhas RDP geradas aparecem apenas como ``senha nova gerada (não registrada)''. A imutabilidade é garantida em duas camadas (Listagem~\ref{lst:imutavel}).
+
+\begin{lstlisting}[language=Python,caption={Imutabilidade da auditoria no ORM e no banco},label={lst:imutavel}]
+class EventoQuerySet(models.QuerySet):
+    def update(self, *a, **k):
+        raise PermissionError("Auditoria e imutavel")
+    def delete(self):
+        raise PermissionError("Auditoria e imutavel")
+
+# migração 0003: gatilhos no SQLite
+"CREATE TRIGGER evento_sem_update BEFORE UPDATE ON painel_evento "
+"BEGIN SELECT RAISE(ABORT, 'auditoria imutavel'); END;"
+"CREATE TRIGGER evento_sem_delete BEFORE DELETE ON painel_evento "
+"BEGIN SELECT RAISE(ABORT, 'auditoria imutavel'); END;"
+\end{lstlisting}
+
+\section{Gestão de segredos}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Onde ficam os segredos}\label{tab:segredos}
+\begin{tabularx}{\textwidth}{@{}p{4.3cm}p{5cm}Y@{}}
+\toprule
+\textbf{Segredo} & \textbf{Onde fica} & \textbf{Nunca}\\\midrule
+\cod{DJANGO\_SECRET\_KEY} & \cod{.env} (600), gerado na instalação & no Git\\
+Senhas FTP e das caixas de teste & \cod{.env} & no Git, em logs ou na auditoria\\
+Chaves SSH \cod{consoleops} e \cod{provisor} & \cod{chaves/} (700) & no Git (só a pública do \cod{provisor} vai para a base)\\
+Segredo HMAC do agente & \cod{.env} e pasta do agente no host & no Git, na URL ou na linha de comando\\
+Senha RDP de cada instância & definida no convidado via \textit{stdin} & em banco ou log\\
+Chave de assinatura do APT & conta \cod{repoadm} (700) & fora dessa conta\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Recuperação}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Mecanismos de recuperação}\label{tab:recup}
+\begin{tabularx}{\textwidth}{@{}p{5cm}Y@{}}
+\toprule
+\textbf{Situação} & \textbf{Mecanismo}\\\midrule
+Execução remota sem resposta & tarefa ``desconhecida''; estado reconciliado antes de repetir\\
+Configuração inválida & script guarda a versão, valida e restaura sozinho\\
+SSH alterado que trancaria o console & timer \cod{console-ssh-confirma} restaura em 90 s sem confirmação por nova conexão\\
+SSH parado pelo painel & timer \cod{console-ssh-guarda} religa em 2 min\\
+Agente do host fora do ar & operação aguarda e retoma; após 10 min, falha com limpeza\\
+Clone parcial ou VM que não fica pronta & falha com limpeza: o agente apaga o clone, nunca a base\\
+Relógio do Debian atrasado & \cod{lab-relogio-host.timer} corrige em até 1 min\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Registros de decisão de arquitetura}
+
+\begin{itemize}
+\item \textbf{ADR-001 -- Comunicação remota.} SSH com chave para a conta técnica \cod{consoleops}, que só usa \cod{sudo} em scripts restritos. Preferido a rodar o Django como root, a um agente próprio no Debian e a ferramentas de automação pesadas para 768 MB. Consequência: o SSH virou dependência crítica, o que exigiu a recuperação independente.
+\item \textbf{ADR-002 -- DNS e DHCP.} BIND 9 com zonas em arquivo e Kea DHCPv4, editados por scripts que guardam versão, validam com \cod{named-checkzone} e \cod{kea-dhcp4 -t} e restauram sozinhos.
+\item \textbf{ADR-003 -- Provisionamento de VMs.} Agente HTTP no host com clones vinculados do \textit{snapshot} \cod{v1} e identidade gerada no primeiro boot (\textit{machine-id}, \textit{hostname}, chaves SSH, certificado do xrdp).
+\item \textbf{ADR-004 -- Serviço exclusivo.} reprepro com assinatura GnuPG, publicado pelo Apache e gerido pelo console.
+\item \textbf{ADR-005 -- Servidor de aplicação e borda.} nginx com TLS na frente do Django em 127.0.0.1, dentro de uma unidade systemd.
+\end{itemize}
+
+% ===================================================================
+\chapter{Implementação}\label{cap:impl}
+
+\section{Organização do código}
+
+O projeto Django tem dois aplicativos: \cod{painel}, com os serviços da N1 e o núcleo da Parte 2 (telas, API, auditoria, tarefas, executor SSH, coleta de métricas, FTP, correio), e \cod{laboratorio}, com o incremento 3. A pasta \cod{infra/} guarda os scripts restritos instalados em \cod{/usr/local/sbin}, o agente do host, os scripts PowerShell do Windows, a preparação da imagem-base, o NTP e o experimento. A estrutura completa está no Apêndice~\ref{ap:estrutura}.
+
+\section{Bibliotecas}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Principais dependências}\label{tab:libs}
+\begin{tabularx}{\textwidth}{@{}p{3cm}p{2cm}Y@{}}
+\toprule
+\textbf{Biblioteca} & \textbf{Versão} & \textbf{Uso}\\\midrule
+Django & 6.1.3 & web, ORM, sessão, CSRF, administração\\
+paramiko & 5.1.0 & SSH para \cod{consoleops} e \cod{provisor}\\
+psutil & 7.2.2 & métricas e sockets UDP (Kea)\\
+Chart.js & local & gráfico da visão geral, sem CDN\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O agente do host usa apenas a biblioteca padrão do Python 3.13, para não exigir instalação de pacotes no Windows.
+
+\section{Contas técnicas e privilégio mínimo}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Contas técnicas}\label{tab:contas}
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}p{2.2cm}Y@{}}
+\toprule
+\textbf{Conta} & \textbf{Máquina} & \textbf{Restrições}\\\midrule
+\cod{consoleops} & Debian & só chave; \cod{sudo -n} apenas em \cod{/usr/local/sbin/console-*}\\
+\cod{repoadm} & Debian & dona do repositório e da chave GnuPG (700)\\
+\cod{ftpuser}, \cod{aluno}, \cod{suporte} & Debian & contas de teste FTP e IMAP\\
+\cod{provisor} & desktops & senha bloqueada; chave com \cod{from="192.168.56.10"}; \cod{sudo} só em \cod{lab-personaliza}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Autorização e auditoria por requisição}
+
+Toda rota que altera algo passa pelo decorador da Listagem~\ref{lst:perfil}, que verifica o perfil no servidor, gera a correlação e registra o resultado. A autorização não depende de esconder botões na interface.
+
+\begin{lstlisting}[language=Python,caption={Decorador de autorização com auditoria (\cod{painel/permissoes.py})},label={lst:perfil}]
+def requer_perfil(*perfis):
+    """Autoriza no backend e audita cada requisicao."""
+    def decorador(view):
+        @wraps(view)
+        @login_required
+        def interna(request, *args, **kwargs):
+            perfil = perfil_do_usuario(request.user)
+            request.correlacao = uuid.uuid4().hex
+            if perfil not in perfis:
+                auditoria.registrar(request, perfil, "negado", "perfil insuficiente")
+                raise PermissionDenied
+            try:
+                resp = view(request, *args, **kwargs)
+            except Exception:
+                auditoria.registrar(request, perfil, "falha", "erro interno")
+                raise
+            ok = resp.status_code < 400
+            auditoria.registrar(request, perfil, "ok" if ok else "falha",
+                                f"HTTP {resp.status_code}")
+            return resp
+        return interna
+    return decorador
+\end{lstlisting}
+
+\section{Scripts restritos}
+
+Os scripts \cod{console-servico}, \cod{console-config}, \cod{console-logs}, \cod{console-hostname}, \cod{console-dns}, \cod{console-dhcp} e \cod{console-repo} aceitam somente ações e argumentos de listas fechadas. A Listagem~\ref{lst:guarda} mostra a recuperação independente do SSH: antes de parar o serviço, um temporizador do systemd que não depende do console nem do SSH é armado para religá-lo.
+
+\begin{lstlisting}[language=bash,caption={Recuperação independente do SSH (\cod{console-servico}, trecho simplificado)},label={lst:guarda}]
+GUARDA=console-ssh-guarda
+armar() {   # $1 = segundos ate a recuperacao automatica
+  systemctl stop "$GUARDA.timer" "$GUARDA.service" >/dev/null 2>&1 || true
+  systemd-run --quiet --unit="$GUARDA" --on-active="$1" \
+    --description="Console: recuperacao independente do SSH" \
+    /usr/bin/systemctl start ssh.service
+}
+case "$acao" in
+  stop)    armar 120; systemctl stop ssh.service ;;
+  restart) armar 60;  systemctl restart ssh.service
+           systemctl is-active --quiet ssh.service && desarmar ;;
+esac
+\end{lstlisting}
+
+\section{DNS: gravação, validação e confirmação}
+
+O \cod{console-dns} valida nome, tipo e valor, recusa duplicatas e conflitos com CNAME, guarda cópia das duas zonas, grava o registro, incrementa o serial, valida e recarrega o BIND. Depois disso, confirma que o registro realmente está na zona; se não estiver, restaura a versão anterior (Listagem~\ref{lst:dns}). Essa confirmação foi acrescentada depois que a regressão encontrou um defeito: nomes com oito ou mais caracteres ficavam colados ao campo \cod{IN}.
+
+\begin{lstlisting}[language=Python,caption={Inclusão de registro com confirmação (\cod{console-dns}, trecho)},label={lst:dns}]
+ts = salvar_backup()
+linhas = ler_zona(ZONA_DIRETA)
+if linhas and not linhas[-1].endswith("\n"):
+    linhas[-1] += "\n"
+linhas.append(f"{nome:<8} IN      {tipo:<8}{valor}\n")
+aplicar_e_validar(linhas, ts)          # serial, named-checkzone, reload
+if not any(r["nome"] == nome and r["tipo"] == tipo and r["valor"] == valor
+           for r in parse_registros()):
+    restaurar_arquivos(ts)
+    print("Registro nao confirmado na zona; versao anterior restaurada", file=sys.stderr)
+    sys.exit(3)
+\end{lstlisting}
+
+\section{Unidades e serviços}
+
+O Django roda como \cod{manage.py runserver 127.0.0.1:8000 --noreload} na unidade \cod{console-n2}, com \cod{DEBUG=False}, atrás do nginx, que termina o TLS, serve os arquivos estáticos de \cod{/var/www/console-static} e redireciona http para https na própria porta 8443. Os temporizadores \cod{lab-relogio-host}, \cod{console-ssh-guarda} e \cod{console-ssh-confirma} completam o conjunto.
+
+% ===================================================================
+\chapter{Incrementos 1 e 2: DNS e DHCP}\label{cap:dnsdhcp}
+
+\section{DNS com BIND 9}
+
+O BIND 9 passou a ser o servidor autoritativo da zona \cod{empresa.test} e da reversa de 192.168.100.0/24, substituindo o \cod{/etc/hosts} da N1. Os registros de infraestrutura são \cod{site}, \cod{correio}, \cod{mail} e \cod{ns1}, todos apontando para 192.168.100.10, e o PTR de .10 aponta para \cod{debian.empresa.test}. Pela aba DNS, administrador e operador criam, alteram e removem registros A, CNAME e MX; os registros de infraestrutura são protegidos.
+
+Nos testes T-DNS-01 e T-DNS-02, um registro criado pelo console foi consultado com \cod{dig} por UDP e por TCP, uma entrada inválida foi recusada, o nome removido passou a retornar NXDOMAIN e uma versão anterior da zona foi restaurada.
+
+\section{DHCP com Kea}
+
+O Kea DHCPv4 escuta somente na interface da rede interna (\cod{enp0s8}), com pool dinâmico de 192.168.100.100 a .150, concessões de 3600 s e reservas fora do pool. Antes de ativá-lo, conferiu-se que não havia outro servidor DHCP no segmento: o DHCP do VirtualBox atende apenas a NAT e a rede \textit{host-only}. O Debian não é anunciado como gateway, porque não roteia.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{dhcp-kea.jpg}
+\caption{Kea no Debian: configuração validada, serviço ativo, escuta somente em 192.168.100.10:67 e arquivo de concessões}\label{fig:kea}
+\end{figure}
+
+\section{Migração controlada do cliente}
+
+A troca do cliente de IP estático para DHCP foi feita pelo mesmo gerenciador que já controlava a conexão (NetworkManager), com a configuração anterior registrada e acesso ao console da VM como contingência. A reversão consiste em voltar a conexão para ``manual'' com 192.168.100.20/24, sem gateway e com DNS 192.168.100.10; no Debian nada precisa mudar.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{dhcp-migracao.jpg}
+\caption{Migração do cliente: conexão alterada para automática, DNS 192.168.100.10 recebido e \cod{site.empresa.test} resolvido pelo BIND}\label{fig:migracao}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{dhcp-cliente.jpg}
+\caption{Cliente após a renovação: endereço 192.168.100.20 da reserva, servidor DNS 192.168.100.10 e domínio \cod{empresa.test}}\label{fig:dhcp-cliente}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{dhcp-opcoes.jpg}
+\caption{Opções DHCP recebidas pelo cliente, vistas pelo NetworkManager}\label{fig:dhcp-opcoes}
+\end{figure}
+
+No teste T-DHCP-01, a captura do processo DORA mostrou o identificador de servidor 192.168.100.10 e o endereço da reserva. Ao alterar a reserva, o cliente passou a receber o novo endereço (.30) somente na renovação seguinte, o que confirmou na prática a diferença entre reserva, concessão e renovação.
+
+\section{DHCP no console}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{dhcp-console.jpg}
+\caption{Aba DHCP do console no navegador do cliente: configuração aplicada, concessões reais do Kea e reservas}\label{fig:dhcp-console}
+\end{figure}
+
+A aba mostra a configuração aplicada, as concessões lidas do arquivo do Kea (IP, MAC, cliente, validade, situação e origem) e as reservas. A criação de reserva recusa IP dentro da faixa dinâmica, IP de infraestrutura, MAC inválido e MAC ou IP já reservados; toda recusa fica registrada na auditoria com o motivo (Figura~\ref{fig:auditoria}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{auditoria.jpg}
+\caption{Trilha de auditoria: consultas e tentativas de reserva, com as recusas registradas como falha e o motivo}\label{fig:auditoria}
+\end{figure}
+
+% ===================================================================
+\chapter{Incremento 3: laboratório virtual sob demanda}\label{cap:lab}
+
+\section{Imagem-base e catálogo}
+
+A \cod{BASE-LINUX-v1} é um Lubuntu 26.04 LTS generalizado com LXQt, xrdp, OpenSSH, a conta \cod{provisor} e os scripts de primeiro boot. Ela fica sempre desligada e tem o \textit{snapshot} \cod{v1}, do qual saem os clones. O SHA-256 do disco (10\,393 MB) é registrado no catálogo, que também mostra nome e sistema lidos do \cod{/etc/os-release} do convidado. O catálogo oferece dois perfis: Básico (1 vCPU, 768 MiB) e Duplo (2 vCPU, 1024 MiB).
+
+\section{Agente do host}
+
+Como o VirtualBox roda no Windows e o console no Debian, foi criado um agente HTTP no host, que é a única ponte para o \cod{VBoxManage}. Ele escuta em 192.168.56.1:8770, aceita pedidos apenas de 192.168.56.10 com assinatura HMAC, carimbo de tempo e \textit{nonce} de uso único, e só opera VMs cujo nome segue \cod{LAB-<login>-<6 hex>} e cuja descrição começa com a marca do projeto. Assim, nunca toca no Debian, no Lubuntu nem na base.
+
+\section{Estados, cotas e capacidade}
+
+Cada instância percorre os estados \textit{solicitada}, \textit{em criação}, \textit{iniciando}, \textit{disponível}, \textit{desligando}, \textit{desligada}, \textit{falha}, \textit{em exclusão} e \textit{excluída}. O pedido reserva capacidade do host e cota do usuário numa única transação, e o identificador da operação permite repetir o pedido sem duplicar a VM. A capacidade foi configurada para uma instância ativa, porque o host não comporta duas.
+
+\section{Prontidão e acesso remoto}
+
+O estado ``ligada'' no hipervisor não garante acesso. Depois do boot, o console entra por SSH como \cod{provisor} e confere nome, CPU, memória, xrdp e sistema; só então a instância fica \textit{disponível}. O dono gera uma senha RDP de uso único, que não é guardada. Como o cliente Lubuntu está apenas na rede interna e não alcança a \textit{host-only}, e como o host não teria memória para o Lubuntu e um desktop ao mesmo tempo, adotou-se a alternativa prevista no enunciado: o terminal do desktop é o próprio host, com o Windows App.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{T-VDI-01-xrdp-login.jpg}
+\caption{T-VDI-01: conexão RDP do host com a instância criada pelo console (tela do xrdp em 192.168.56.106)}\label{fig:xrdp}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{T-VDI-01-desktop-lxqt.jpg}
+\caption{T-VDI-01: desktop LXQt da instância do operador1 aberto no Windows App}\label{fig:lxqt}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{lab-final-desktop.jpg}
+\caption{Teste final pela API do site: instância pronta em 52,8 s e desktop acessado em 192.168.56.108}\label{fig:labfinal}
+\end{figure}
+
+\section{Recuperação}\label{sec:lab-rec}
+
+Se o agente está fora do ar, a operação fica ``aguardando o agente'' e retoma sozinha; depois de 10 minutos vira falha com limpeza. Uma VM que não fica pronta em 6 minutos também é limpa. O teste T-VDI-03 encontrou um defeito: com o agente parado, o firewall do Windows descartava a conexão e o console classificava o caso como resultado desconhecido. A correção foi testar a conexão TCP antes de enviar o pedido (Listagem~\ref{lst:hmac}).
+
+\section{Resultados}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Testes do laboratório virtual}\label{tab:vdi}
+\begin{tabularx}{\textwidth}{@{}p{1.8cm}p{5.4cm}Y@{}}
+\toprule
+\textbf{Teste} & \textbf{O que verifica} & \textbf{Resultado}\\\midrule
+T-VDI-01 & solicitar, aguardar, gerar acesso e conectar por RDP & pronto em 45,7 s, 58,7 s e 52,8 s; desktop acessado\\
+T-VDI-02 & repetição com o mesmo identificador, cota e capacidade & mesma instância devolvida; recusas 409 (12/12)\\
+T-VDI-03 & agente parado durante uma operação & aguardou, o agente voltou aos 73 s e concluiu 15 s depois, sem duplicar VM\\
+T-VDI-04 & isolamento entre usuários e perfil leitor & 404 para instância alheia, 403 para o leitor, 6 eventos \cod{negado}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{grafico-lab.png}
+\caption{Tempos de três ciclos de ligar e desligar com o perfil Básico}\label{fig:grafico-lab}
+\end{figure}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Medições do laboratório (médias de 3 ciclos)}\label{tab:med-lab}
+\begin{tabularx}{\textwidth}{@{}Yp{2.6cm}p{3.4cm}@{}}
+\toprule
+\textbf{Métrica} & \textbf{Média} & \textbf{Faixa}\\\midrule
+Ligar até pronto & 46,7 s & 39,8 a 57,2 s\\
+Desligar (ACPI) & 10,7 s & 8 a 14 s\\
+CPU a mais no host com o desktop ocioso & +5,6 pontos & +3,2 a +8,8\\
+Memória do host usada pela VM & cerca de 350 MB & 115 a 490 MB\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A memória variou muito porque o host está no limite, com apenas 119 a 810 MB livres; o Windows compacta e pagina memória enquanto a VM liga. Isso confirma o limite de uma instância ativa por vez.
+
+% ===================================================================
+\chapter{Incremento 4: repositório APT assinado}\label{cap:apt}
+
+\section{Registro do serviço}
+
+O serviço exclusivo escolhido foi a categoria 24, repositório de pacotes. Sem ele, software e atualizações próprias da empresa são copiados à mão para cada máquina, sem controle de versão, sem saber quem publicou e sem garantia de que o arquivo instalado é o original. No Campus, o mesmo mecanismo serviria para distribuir ferramentas padronizadas aos laboratórios e às imagens do laboratório virtual.
+
+\section{Funcionamento}
+
+O repositório fica em \cod{/srv/repo-n2} (distribuição \cod{empresa}, componente \cod{main}) e é mantido pelo reprepro com a conta isolada \cod{repoadm}, a única com acesso à chave GnuPG. O Apache o publica em \cod{http://site.empresa.test/repo/}, restrito à rede interna, e os diretórios internos respondem 403. Os clientes confiam na chave pública por \cod{signed-by}. No console, todos consultam o estado e verificam a integridade (assinatura, índice e hash de todos os arquivos); administrador e operador publicam \cod{.deb} de até 5 MB, com nome, versão e arquitetura validados e SHA-256 conferido nas duas pontas; somente o administrador remove pacotes.
+
+\section{Testes funcionais}
+
+\begin{itemize}
+\item \textbf{T-EXT-01:} o pacote \cod{hello-empresa} 1.1 foi publicado pelo console e instalado no Lubuntu com \cod{apt}; o comando imprimiu a versão nova.
+\item \textbf{T-EXT-02:} o \cod{.deb} publicado foi adulterado de propósito. O cliente recusou a instalação, porque o tamanho e o hash não conferiam com o índice assinado, e o console acusou ``integridade comprometida''. O arquivo foi restaurado e o reteste passou.
+\end{itemize}
+
+\section{Experimento de desempenho}
+
+\subsection{Hipótese}
+O tempo de \cod{apt update} e o tamanho do índice crescem com o número de pacotes publicados, enquanto o tempo de instalação depende do tamanho do pacote, e não da quantidade de pacotes no repositório.
+
+\subsection{Método}
+Foram feitas rodadas com 10, 50, 100 e 200 pacotes pequenos (cerca de 800 B cada) mais um pacote de 2 MB, publicados e assinados pelo reprepro. No servidor, mediram-se o tempo de publicação e o tamanho do índice; no cliente, três execuções de \cod{apt update} sem cache por rodada, o tamanho do índice recebido e o tempo de instalação do pacote pequeno e do grande. Servidor e cliente foram sincronizados por arquivos de sinal publicados no Apache, para que cada medição ocorresse só depois da publicação da rodada.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{apt-experimento.jpg}
+\caption{Execução da medição no cliente nas rodadas de 10 e 200 pacotes}\label{fig:apt-exp}
+\end{figure}
+
+\subsection{Resultados}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{grafico-apt.png}
+\caption{Tamanho do índice e tempo de \cod{apt update} por número de pacotes}\label{fig:grafico-apt}
+\end{figure}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Resultados no cliente}\label{tab:apt}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+\textbf{Pacotes} & \textbf{Índice (B)} & \textbf{update méd. (s)} & \textbf{mín. (s)} & \textbf{inst. pequeno (s)} & \textbf{inst. 2 MB (s)}\\\midrule
+10 & 4\,793 & 0,978 & 0,198 & 1,158 & 0,574\\
+50 & 20\,713 & 0,313 & 0,241 & 0,866 & 0,779\\
+100 & 40\,613 & 0,346 & 0,304 & 0,826 & 0,594\\
+200 & 80\,413 & 0,187 & 0,177 & 0,558 & 0,516\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Análise e conclusão}
+O índice confirmou a hipótese: cresceu de forma linear, cerca de 400 bytes por pacote, e o cliente recebeu exatamente o mesmo tamanho publicado em todas as rodadas. O tempo de \cod{apt update} não a confirmou nesta escala: com no máximo 80 KB de índice em uma rede virtual local, o custo é dominado por partes fixas (conexão HTTP, verificação da assinatura e processamento do apt). O valor máximo de 2,49 s na primeira rodada corresponde ao cache frio. O tempo de instalação também não dependeu claramente do tamanho nesta faixa. Um efeito colateral importante foi observado: um cliente com relógio atrasado recusa o índice assinado, o que levou à configuração do NTP interno com chrony. Os dados brutos estão no Apêndice~\ref{ap:dados}.
+
+% ===================================================================
+\chapter{Plano de testes e evidências}\label{cap:testes}
+
+\section{Estratégia}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Níveis de teste}\label{tab:niveis}
+\begin{tabularx}{\textwidth}{@{}p{4.2cm}Y@{}}
+\toprule
+\textbf{Nível} & \textbf{O que cobre}\\\midrule
+Unitários com dublês (14) & máquina de estados, repetição por identificador, cota e capacidade, perfil acima do permitido, prazos, agente fora do ar, falha com limpeza, isolamento, leitor 403, HMAC\\
+Regressão contra os serviços reais & todas as abas e permissões; cada alteração é desfeita no fim do próprio teste\\
+Laboratório ponta a ponta & T-VDI-01 a 04, medições e teste final pela API do site\\
+Exploratório no cliente & navegação pelo Firefox do Lubuntu e RDP pelo host\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Campanhas de regressão}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Evolução da regressão contra os serviços reais}\label{tab:regressao}
+\begin{tabularx}{\textwidth}{@{}p{2.4cm}p{1.8cm}Y@{}}
+\toprule
+\textbf{Rodada} & \textbf{Resultado} & \textbf{Observação}\\\midrule
+16/12 19:20 & 46 de 49 & falhas reais: logs do BIND sem opção no script; registro DNS sem efeito\\
+17/12 08:32 & 47 de 49 & causa do DNS encontrada: nome longo colado ao campo \cod{IN}\\
+17/12 08:39 & 49 de 49 & correções aplicadas\\
+17/12 08:44 & 57 de 57 & SSH: \cod{MaxAuthTries}, reinício e parada real com recuperação em 123 s\\
+17/12 09:25 & 59 de 59 & e-mail com fila, caixas por usuário e Kea na visão geral\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Resultados por teste}
+
+\begin{longtable}{@{}p{2.2cm}p{6.6cm}p{5.6cm}@{}}
+\caption{Casos de teste e resultados}\label{tab:casos}\\
+\toprule
+\textbf{ID} & \textbf{Passos} & \textbf{Resultado}\\\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Passos} & \textbf{Resultado}\\\midrule\endhead
+\small T-HTTP & \small testar o site pela API & \small 200, cerca de 10 ms\\
+\small T-FTP & \small enviar, listar, baixar e abrir em \cod{/arquivos/} & \small três hashes iguais\\
+\small T-MAIL & \small aluno para suporte; ler INBOX e Enviados & \small aceite, entrega e cópia\\
+\small T-SRV & \small reiniciar o vsftpd pelo painel & \small concluída só após estado e porta\\
+\small T-CFG & \small \cod{max\_per\_ip} 0$\to$1, valor 25, restaurar & \small aplica, recusa 25, restaura\\
+\small T-CFG-SSH & \small \cod{MaxAuthTries} 6$\to$5, valor 50, restaurar & \small nova conexão confirmada; 50 recusado\\
+\small T-SSH & \small reiniciar e parar o SSH pelo painel & \small voltou sozinho em 123 s\\
+\small T-LOG & \small logs dos 7 serviços; serviço inválido; 500 linhas & \small ok; 400; 400\\
+\small T-DNS-01/02 & \small criar, consultar, entrada inválida, remover & \small resposta aplicada; recusa; NXDOMAIN\\
+\small T-DHCP-01/02 & \small renovação com captura DORA; reservas inválidas & \small Server-ID .10, IP da reserva; recusas\\
+\small T-EXT-01/02 & \small publicar e instalar; adulterar & \small instalou; cliente recusou adulterado\\
+\small T-SEG & \small sem sessão; leitor em 9 escritas; operador em configuração; administrador em caixa alheia & \small 302; 403 em todas\\
+\small T-AUD & \small eventos da rodada; segredos; apagar evento & \small 119 eventos, 14 negados, 0 segredos, \cod{PermissionError}\\
+\small T-VDI-01 a 04 & \small ver Tabela~\ref{tab:vdi} & \small aprovados\\
+\bottomrule
+\end{longtable}
+
+\section{Defeitos encontrados e corrigidos}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Defeitos encontrados pelos testes}\label{tab:defeitos}
+\begin{tabularx}{\textwidth}{@{}YY@{}}
+\toprule
+\textbf{Defeito} & \textbf{Correção}\\\midrule
+SSH dos clones recusava conexão (ciclo de dependência no primeiro boot) & unidade corrigida e \textit{snapshot} \cod{v1} refeito\\
+Agente fora do ar classificado como resultado desconhecido & teste de conexão antes de enviar e prazo para desconhecidos\\
+Relógio do Debian horas atrasado após estado salvo & temporizador que acerta pela hora do host\\
+Registro DNS com nome longo colado ao \cod{IN} & espaço garantido e confirmação do registro\\
+Horários do DNS e das configurações em UTC & exibição no fuso local\\
+DHCP oferecia restaurar cópias manuais & lista só com versões restauráveis\\
+Catálogo exibia a versão antiga do Lubuntu & nome lido do \cod{/etc/os-release}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Conferência final da base da N1}
+
+Em 17/12/2026 a configuração efetiva do Debian foi conferida item a item contra a N1 por um script somente leitura, que grava a evidência em \cod{evidencias/n1/} (trecho no Apêndice~\ref{ap:evid}). Todos os serviços estavam habilitados e ativos; vsftpd, permissões, Apache, SSH, contas e Kea conferiram. Três divergências foram encontradas e corrigidas: o Postfix escutava em todas as interfaces (\cod{inet\_interfaces = all}), o Dovecot também, e o nome \cod{mail.empresa.test} não existia no BIND porque na N1 vinha do \cod{/etc/hosts}. Postfix e Dovecot voltaram a escutar apenas em 127.0.0.1 e 192.168.100.10, com cópia de segurança e validação, e o registro \cod{mail} foi criado pelo próprio console.
+
+% ===================================================================
+\chapter{Implantação e operação}\label{cap:impl-op}
+
+A implantação no Debian é feita por um único script (\cod{infra/laboratorio/instala-debian.sh}), executado como o administrador. Ele instala os scripts restritos com comparação e cópia de segurança, configura o nginx e o NTP, ajusta a escuta do Postfix e do Dovecot, aplica as migrações, publica os arquivos estáticos, roda os testes automáticos e a verificação de segurança do Django, reinicia o console, confere as respostas HTTP e executa a conferência da base da N1. No Windows, scripts PowerShell criam a placa \textit{host-only} e instalam o agente com inicialização automática e regra de firewall.
+
+Para operar: ligar o Debian e aguardar um minuto pelo ajuste do relógio; o agente sobe com o Windows; o Lubuntu é ligado quando o console for usado por ele. Os problemas comuns e suas verificações (agente fora do ar, relógio, instância em falha) estão documentados em \cod{docs/06-implantacao-operacao.md}.
+
+O código foi publicado em \url{https://github.com/douglassouzaandrade/console-n2}. A versão apresentada é marcada pela tag \cod{entrega-final-n2}, e o hash correspondente é obtido com \cod{git rev-list -n 1 entrega-final-n2}. Arquivos de segredo, banco de dados e chaves privadas não fazem parte do repositório; o envio foi bloqueado caso algum deles estivesse versionado.
+
+% ===================================================================
+\chapter{Limitações e trabalhos futuros}\label{cap:limites}
+
+\section{Limitações}
+
+\begin{itemize}
+\item \textbf{Capacidade:} uma instância do laboratório ativa por vez, por causa dos 3,7 GiB de RAM do host.
+\item \textbf{Terminal do desktop:} é o host Windows, porque o cliente Lubuntu não alcança a rede \textit{host-only}.
+\item \textbf{Servidor de aplicação:} o Django roda com \cod{runserver} dentro de uma unidade systemd, atrás do nginx com TLS.
+\item \textbf{Protocolos legados:} HTTP, FTP, SMTP e IMAP sem TLS ficam restritos à rede interna isolada.
+\item \textbf{Repositório:} uma única distribuição; o reprepro mantém uma versão por pacote.
+\item \textbf{Validação da categoria 24} pelo professor pendente na data deste relatório.
+\end{itemize}
+
+\section{Trabalhos futuros}
+
+\begin{itemize}
+\item Executar o Django com um servidor de aplicação dedicado (por exemplo, Gunicorn) e banco PostgreSQL.
+\item Levar o laboratório para um servidor com mais memória, com várias instâncias simultâneas e acesso pelo navegador (por exemplo, Apache Guacamole).
+\item Acrescentar TLS aos serviços de correio e FTP.
+\item Publicar várias distribuições no repositório e automatizar a geração de pacotes.
+\end{itemize}
+
+% ===================================================================
+\chapter{Conclusão}\label{cap:conc}
+
+O projeto partiu de uma rede virtual simples com serviços configurados à mão e chegou a um console que opera esses serviços com efeito verificável, autorização por perfil e trilha de auditoria, acrescentando DNS, DHCP, um laboratório de desktops sob demanda e um repositório de pacotes assinado. As etapas se apoiaram umas nas outras: o diagnóstico em camadas da N1 foi a ferramenta usada para encontrar os defeitos da N2, e a configuração da N1 foi preservada e conferida até a entrega.
+
+Os principais aprendizados foram a importância de validar antes de aplicar e de guardar a versão anterior, de nunca depender de um único canal de administração sem um mecanismo de recuperação independente e de tratar o relógio, a memória do host e a separação de redes como requisitos reais. Os testes contra o ambiente real revelaram defeitos que os testes isolados não mostravam, e cada um foi corrigido e testado novamente.
+
+% ===================================================================
+\chapter*{Referências}
+\addcontentsline{toc}{chapter}{Referências}
+\begin{singlespace}\small
+\noindent IFCE. \textbf{Laboratório de infraestrutura de redes virtualizadas}: servidor web (S4). Material da disciplina Redes de Computadores II. Acopiara, 2026.\par\medskip
+\noindent IFCE. \textbf{Servidores Linux -- N1, parte 2}. Material da disciplina Redes de Computadores II. Acopiara, 2026.\par\medskip
+\noindent IFCE. \textbf{Console de administração de serviços -- N2, Parte 1}. Prof. Matias Romario Pinheiro dos Santos. Acopiara, 2026.\par\medskip
+\noindent IFCE. \textbf{Projeto final -- console integrado e serviços de rede (N2)}. Prof. Matias Romario Pinheiro dos Santos. Acopiara, 2026.\par\medskip
+\noindent DJANGO SOFTWARE FOUNDATION. \textbf{Django documentation}. Disponível em: \url{https://docs.djangoproject.com}.\par\medskip
+\noindent INTERNET SYSTEMS CONSORTIUM. \textbf{BIND 9 Administrator Reference Manual}. Disponível em: \url{https://bind9.readthedocs.io}.\par\medskip
+\noindent INTERNET SYSTEMS CONSORTIUM. \textbf{Kea Administrator Reference Manual}. Disponível em: \url{https://kea.readthedocs.io}.\par\medskip
+\noindent ORACLE. \textbf{Oracle VirtualBox User Guide}: VBoxManage. Disponível em: \url{https://www.virtualbox.org/manual}.\par\medskip
+\noindent OWASP. \textbf{Cheat Sheet Series}: authorization, session management, OS command injection defense, logging. Disponível em: \url{https://cheatsheetseries.owasp.org}.\par\medskip
+\noindent DEBIAN. \textbf{reprepro(1)}, \textbf{sources.list(5)} e documentação do Postfix, Dovecot e OpenSSH nas versões instaladas.\par
+\end{singlespace}
+
+% ===================================================================
+\appendix
+\renewcommand{\thechapter}{\Alph{chapter}}
+\titleformat{\chapter}[hang]{\normalfont\bfseries\large}{APÊNDICE \thechapter\ --}{0.5em}{\MakeUppercase}
+
+\chapter{Comandos de verificação}
+
+\begin{lstlisting}[language=bash,caption={Verificações usadas na N1 e na N2},label={lst:verif}]
+# Rede (Debian e cliente)
+ip -br address; ip route; ip neigh
+systemctl is-active NetworkManager systemd-networkd networking
+# Serviços e portas
+systemctl is-enabled --quiet apache2 vsftpd postfix dovecot ssh named
+ss -lntup
+# Validação antes de aplicar
+apache2ctl configtest; postfix check; doveconf -n; sshd -t
+named-checkzone empresa.test /etc/bind/db.empresa.test
+kea-dhcp4 -t /etc/kea/kea-dhcp4.conf
+# Cliente
+dig +short site.empresa.test; dig +tcp mail.empresa.test
+resolvectl status; nmcli -f DHCP4 device show enp0s3
+# Integridade FTP x HTTP
+sha256sum original.pdf via-ftp.pdf via-http.pdf
+# Repositório
+sudo apt update && apt policy hello-empresa
+# Laboratório (host)
+VBoxManage list runningvms
+\end{lstlisting}
+
+\chapter{Estrutura do repositório}\label{ap:estrutura}
+
+\begin{lstlisting}[caption={Árvore principal do repositório},label={lst:arvore}]
+config/            settings (lê o .env), urls, wsgi
+painel/            serviços da N1 e núcleo da Parte 2
+  views.py, permissoes.py, auditoria.py, middleware.py, login.py
+  tarefas.py, ssh.py, coleta.py, ftp.py, correio.py, testehttp.py
+  models.py, migrations/ 0001-0007, templates/, static/
+laboratorio/       incremento 3
+  servico.py, agente.py, convidado.py, views.py, tests.py
+infra/
+  sbin/            scripts restritos (console-*)
+  agente-host/     agente_lab.py (Windows)
+  host/            scripts PowerShell do host
+  laboratorio/     base-setup.sh, primeiro boot, instalador do Debian
+  ntp/, experimento/
+docs/              00 a 07, adr/, mockup/, servico24/, relatório
+evidencias/        laboratorio/, n1/, servico24/
+tests/integracao/  regressão e testes do laboratório
+\end{lstlisting}
+
+\chapter{Trechos de evidências}\label{ap:evid}
+
+\begin{lstlisting}[caption={Trecho da conferência da base da N1 (17/12/2026)},label={lst:evid-n1}]
+## Gerenciador de rede
+NetworkManager     inactive
+systemd-networkd   inactive
+networking         active
+
+## Servicos habilitados/ativos
+apache2            enabled=enabled  active=active
+vsftpd             enabled=enabled  active=active
+postfix            enabled=enabled  active=active
+dovecot            enabled=enabled  active=active
+ssh                enabled=enabled  active=active
+named              enabled=enabled  active=active
+kea-dhcp4-server   enabled=enabled  active=active
+nginx              enabled=enabled  active=active
+console-n2         enabled=enabled  active=active
+chrony             enabled=enabled  active=active
+
+## FTP (vsftpd)
+listen_address=192.168.100.10
+anonymous_enable=NO
+local_root=/srv/portal
+chroot_local_user=YES
+\end{lstlisting}
+
+\chapter{Dados brutos do experimento}\label{ap:dados}
+
+\begin{lstlisting}[caption={experimento-servidor.csv},label={lst:csv1}]
+pacotes,publicacao_s,packages_bytes,packages_gz_bytes,disco_bytes
+10,0.06,4793,1471,2481674
+50,0.14,20713,5384,2528609
+100,0.22,40613,10339,2568206
+200,2.77,80413,20138,2736521
+\end{lstlisting}
+
+\begin{lstlisting}[caption={experimento-cliente.csv},label={lst:csv2}]
+pacotes,vistos,update_media_s,update_min_s,update_max_s,indice_bytes,inst_pequeno_s,inst_grande_s
+10,10,0.978,0.198,2.492,4793,1.158,0.574
+50,50,0.313,0.241,0.451,20713,0.866,0.779
+100,100,0.346,0.304,0.382,40613,0.826,0.594
+200,200,0.187,0.177,0.201,80413,0.558,0.516
+\end{lstlisting}
+
+\chapter{Roteiro da demonstração}
+
+\begin{table}[H]
+\centering\small\singlespacing
+\caption{Roteiro da apresentação de 10 minutos}\label{tab:roteiro}
+\begin{tabularx}{\textwidth}{@{}p{1.4cm}p{3.6cm}Y@{}}
+\toprule
+\textbf{Tempo} & \textbf{Parte} & \textbf{O que mostrar}\\\midrule
+antes & Preparação & Debian e Lubuntu ligados, agente conferido, abas abertas, pacote 1.2 gerado, instância reserva desligada\\
+1 min & Problema e arquitetura & diagrama, aplicação no Campus; iniciar o pedido do desktop\\
+2 min & DNS e DHCP & criar registro e consultar com \cod{dig}; concessão e reserva no Kea\\
+3 min & Laboratório & progresso até disponível, RDP, \cod{hostnamectl}, desligar\\
+2 min & Repositório APT & publicar 1.2, instalar no cliente, verificar integridade, experimento\\
+1 min & Segurança & leitor com 403, evento na auditoria, evidência da recuperação do SSH\\
+1 min & Fechamento & repositório, tag, documentação, testes e limites\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

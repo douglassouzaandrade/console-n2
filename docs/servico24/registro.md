@@ -2,7 +2,7 @@
 
 | Campo | Conteúdo |
 |---|---|
-| Responsável | Douglas |
+| Responsável | Douglas Souza Andrade |
 | Categoria | 24, Repositório de pacotes |
 | Software | reprepro (gerência do repositório APT), GnuPG (assinatura), Apache (distribuição HTTP), apt (cliente) |
 | Situação da validação | Pendente de validação pelo professor (registrar data e resposta aqui) |
