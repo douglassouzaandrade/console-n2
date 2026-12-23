@@ -114,3 +114,4 @@ pre#saida{background:#101914;color:#d9e6df;border-color:#101914}
 --msgok:#0f3a27;--msgoktxt:#b7f0cf;--msgokb:#1f6b47;--msgerro:#451a1e;--msgerrotxt:#ffc9cc;--msgerrob:#7a2a31;
 --msgav:#3d2e0c;--msgavtxt:#f8dc9b;--msgavb:#6e5418;--msginfo:#10284a;--msginfotxt:#bcd6ff;--msginfob:#23477a;
 --grafgrade:rgba(255,255,255,.08);--grafcpu:#60a5fa;--grafmem:#4ade80;color-scheme:dark}}
+button.icone{padding:6px 9px;line-height:0;display:inline-flex;align-items:center;justify-content:center}
