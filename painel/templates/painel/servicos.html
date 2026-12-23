@@ -94,7 +94,7 @@ async function atualizar() {
           const b = document.createElement('button'); b.type = 'button';
           const ativo = s.estado === 'ativo';
           const util = a === 'start' ? !ativo : (a === 'stop' ? ativo : true);
-          b.className = util && a !== 'restart' ? '' : 'sec'; b.textContent = ACOES[a][0];
+          b.className = !util ? 'sec' : (a === 'stop' ? 'perigo' : (a === 'start' ? '' : 'sec')); b.textContent = ACOES[a][0];
           b.disabled = !util;
           b.title = util ? '' : (ativo ? 'O serviço já está ativo' : 'O serviço já está parado');
           b.onclick = () => perguntar(s.unidade, a);
