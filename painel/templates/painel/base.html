@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Console de serviços</title>
   <link rel="stylesheet" href="{% static 'painel/estilo.css' %}">
+  <script>try{const t=localStorage.getItem('tema');if(t==='claro'||t==='escuro')document.documentElement.dataset.tema=t}catch(e){}</script>
 </head>
 <body>
   <nav class="menu" aria-label="Menu principal">
@@ -38,6 +39,7 @@
       <span class="tit">Console integrado de serviços <small>N2 · Parte 2</small></span>
       <span class="badge">Debian · 192.168.100.10</span>
       <span>{{ user.username }} ({{ perfil }})
+        <button type="button" class="sec" id="btn-tema" aria-pressed="false">Tema escuro</button>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="sec">Sair</button></form>
       </span>
     </div>
@@ -45,6 +47,21 @@
   </div>
 
   <div id="toasts" aria-live="polite"></div>
+  <script>
+  (function () {
+    const raiz = document.documentElement, b = document.getElementById('btn-tema');
+    const sistema = window.matchMedia('(prefers-color-scheme: dark)');
+    const escuro = () => raiz.dataset.tema ? raiz.dataset.tema === 'escuro' : sistema.matches;
+    const rotulo = () => { b.textContent = escuro() ? 'Tema claro' : 'Tema escuro'; b.setAttribute('aria-pressed', escuro()); };
+    b.onclick = () => {
+      raiz.dataset.tema = escuro() ? 'claro' : 'escuro';
+      try { localStorage.setItem('tema', raiz.dataset.tema); } catch (e) {}
+      rotulo(); document.dispatchEvent(new Event('tema'));
+    };
+    sistema.addEventListener('change', () => { rotulo(); document.dispatchEvent(new Event('tema')); });
+    rotulo();
+  })();
+  </script>
   <script>
   function notificar(tipo, msg) {
     const t = document.createElement('div');

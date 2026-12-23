@@ -91,3 +91,26 @@ pre#saida{background:#101914;color:#d9e6df;border-color:#101914}
 
 .alerta{color:var(--alerta)}
 #leitura{border:1px solid var(--borda);border-radius:8px;background:var(--cartao)}
+
+/* Tema escuro: segue o sistema; o botao do topo fixa claro ou escuro (data-tema) */
+:root{color-scheme:light}
+:root[data-tema=escuro]{--verde:#7fd1a6;--verde2:#0a8a60;--papel:#0f1720;--tinta:#e5ebf2;--linha:#2a3644;
+--ok:#34c98a;--erro:#ff6b78;--aviso:#f0b44c;--azul:#3b82f6;--azul2:#2f6fe0;--sombra:0 2px 10px rgba(0,0,0,.35);
+--cartao:#17212c;--borda:#263342;--borda2:#223040;--suave:#9aa8b8;--rotulo:#aeb9c7;--cab:#1c2834;--cabtxt:#9fb0c2;
+--campo:#111a23;--campoborda:#344456;--sec:#1c2834;--sectxt:#c9d6e4;--secborda:#344456;--sechover:#243344;
+--desab:#1a232d;--desabtxt:#5d6b7a;--desabborda:#283544;--badge:#1c2834;--badgeborda:#2f3f51;
+--perigo:#d64545;--perigo2:#b83838;--alerta:#ff8a80;--pre:#111a23;
+--menu1:#062b22;--menu2:#04201a;
+--msgok:#0f3a27;--msgoktxt:#b7f0cf;--msgokb:#1f6b47;--msgerro:#451a1e;--msgerrotxt:#ffc9cc;--msgerrob:#7a2a31;
+--msgav:#3d2e0c;--msgavtxt:#f8dc9b;--msgavb:#6e5418;--msginfo:#10284a;--msginfotxt:#bcd6ff;--msginfob:#23477a;
+--grafgrade:rgba(255,255,255,.08);--grafcpu:#60a5fa;--grafmem:#4ade80;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-tema=claro]){--verde:#7fd1a6;--verde2:#0a8a60;--papel:#0f1720;--tinta:#e5ebf2;--linha:#2a3644;
+--ok:#34c98a;--erro:#ff6b78;--aviso:#f0b44c;--azul:#3b82f6;--azul2:#2f6fe0;--sombra:0 2px 10px rgba(0,0,0,.35);
+--cartao:#17212c;--borda:#263342;--borda2:#223040;--suave:#9aa8b8;--rotulo:#aeb9c7;--cab:#1c2834;--cabtxt:#9fb0c2;
+--campo:#111a23;--campoborda:#344456;--sec:#1c2834;--sectxt:#c9d6e4;--secborda:#344456;--sechover:#243344;
+--desab:#1a232d;--desabtxt:#5d6b7a;--desabborda:#283544;--badge:#1c2834;--badgeborda:#2f3f51;
+--perigo:#d64545;--perigo2:#b83838;--alerta:#ff8a80;--pre:#111a23;
+--menu1:#062b22;--menu2:#04201a;
+--msgok:#0f3a27;--msgoktxt:#b7f0cf;--msgokb:#1f6b47;--msgerro:#451a1e;--msgerrotxt:#ffc9cc;--msgerrob:#7a2a31;
+--msgav:#3d2e0c;--msgavtxt:#f8dc9b;--msgavb:#6e5418;--msginfo:#10284a;--msginfotxt:#bcd6ff;--msginfob:#23477a;
+--grafgrade:rgba(255,255,255,.08);--grafcpu:#60a5fa;--grafmem:#4ade80;color-scheme:dark}}
