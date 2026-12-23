@@ -92,11 +92,15 @@ async function atualizar() {
       if (PODE && CONTROLAVEIS.includes(s.unidade)) {
         ['start', 'stop', 'restart'].forEach(a => {
           const b = document.createElement('button'); b.type = 'button';
-          b.className = a === 'start' ? '' : 'sec'; b.textContent = ACOES[a][0];
+          const ativo = s.estado === 'ativo';
+          const util = a === 'start' ? !ativo : (a === 'stop' ? ativo : true);
+          b.className = util && a !== 'restart' ? '' : 'sec'; b.textContent = ACOES[a][0];
+          b.disabled = !util;
+          b.title = util ? '' : (ativo ? 'O serviço já está ativo' : 'O serviço já está parado');
           b.onclick = () => perguntar(s.unidade, a);
           td.append(b, ' ');
         });
-      } else { td.textContent = CONTROLAVEIS.includes(s.unidade) ? 'Somente consulta' : 'Consulta (canal de administração)'; }
+      } else { td.textContent = CONTROLAVEIS.includes(s.unidade) ? 'Somente consulta' : 'Somente consulta (gerido na aba DHCP)'; }
       tr.appendChild(td); tb.appendChild(tr);
     });
   } catch (e) { res.textContent = '⚠ Estado desconhecido: falha ao consultar o servidor.'; }

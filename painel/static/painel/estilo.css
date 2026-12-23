@@ -31,6 +31,7 @@ button:hover,.btn:hover{background:var(--azul2)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(36,120,238,.35);outline-offset:1px}
 button.sec{background:#fff;color:#31506f;border-color:#d6deea;box-shadow:none}
 button.sec:hover{background:#f1f5fa}
+button:disabled,button:disabled:hover{background:#eef1f5;color:#9aa7b6;border-color:#dfe5ec;box-shadow:none;cursor:not-allowed}
 input,select,textarea{font:inherit;padding:9px 10px;border:1px solid #d0d9e6;border-radius:7px;background:#fff;color:var(--tinta);max-width:100%}
 textarea{width:100%;max-width:560px}
 label{display:block;margin:12px 0 4px;font-weight:600;font-size:12px;color:#53647c}
