@@ -73,6 +73,6 @@ MSG="implantação inicial" bash infra/laboratorio/instala-debian.sh   # sem pac
 
 ## 6.6 Evidência de reprodução
 
-- **Validado em cópia isolada:** os 14 testes unitários rodam do zero numa cópia limpa do repositório (ambiente de desenvolvimento separado do Debian) a cada pacote, antes da implantação.
+- **Validado em cópia isolada:** os 21 testes unitários rodam do zero numa cópia limpa do repositório (ambiente de desenvolvimento separado do Debian) a cada pacote, antes da implantação.
 - **Validado no ambiente real:** a cada implantação, o instalador roda migrações e testes no Debian, e a regressão contra os serviços reais grava `evidencias/regressao/*.json`.
 - **Permanece manual:** instalação inicial dos serviços da N1, criação da base (`base-setup.sh` dentro da VM, com o snapshot tirado no host) e instalação do agente no Windows.

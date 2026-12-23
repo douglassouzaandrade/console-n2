@@ -71,6 +71,6 @@ Na apresentação:
 
 - Repositório: https://github.com/douglassouzaandrade/console-n2, tag `entrega-final-n2` (`git rev-list -n 1 entrega-final-n2`).
 - Documentação: `docs/00` (base da N1 e conferência no Debian) até `docs/06`, ADRs, diagrama e evidências.
-- Testes: 14 unitários, regressão de 59/59 contra os serviços reais, T-VDI-01 a 04 aprovados.
+- Testes: 21 unitários, regressão de 59/59 contra os serviços reais, T-VDI-01 a 04 aprovados.
 - Concluído: base N1 conferida, DNS, DHCP, laboratório virtual, serviço exclusivo e auditoria.
 - Limites: uma instância ativa por vez; terminal do desktop no host Windows; Django por `runserver` atrás do nginx; validação da categoria 24 pendente do professor.

@@ -4,7 +4,7 @@
 
 | Nível | O que cobre | Como rodar |
 |---|---|---|
-| Unitários e de integração com dublês (`laboratorio/tests.py`, 14 testes) | máquina de estados, repetição por `op_id`, cota e capacidade, perfil acima do permitido, prazos, agente fora do ar, falha com limpeza, isolamento entre usuários, leitor 403, API, HMAC, agente sem conexão | `python manage.py test laboratorio painel` (Debian, `douglas`) |
+| Unitários e de integração com dublês (`laboratorio/tests.py` e `painel/tests.py`, 21 testes) | registros DNS protegidos, operações recentes e exportação CSV da auditoria (por perfil), máquina de estados, repetição por `op_id`, cota e capacidade, perfil acima do permitido, prazos, agente fora do ar, falha com limpeza, isolamento entre usuários, leitor 403, API, HMAC, agente sem conexão | `python manage.py test laboratorio painel` (Debian, `douglas`) |
 | Regressão do site contra os **serviços reais** (`tests/integracao/regressao-site.py`) | todas as abas e permissões; cada alteração é desfeita no fim do próprio teste | `gc tests\integracao\regressao-site.py \| ssh -p 2222 douglas@127.0.0.1 "cd console-n2; .venv/bin/python manage.py shell"` (PowerShell do Windows). `PARAR_SSH=0` pula a parada real do SSH (2 min) |
 | Laboratório ponta a ponta (`tests/integracao/lab-*.py`) | T-VDI-01 a 04, medições, teste final pela API do site | idem, um script por teste |
 | Exploratório no cliente | navegação pelo Firefox do Lubuntu e RDP pelo host | manual, com prints em `evidencias/` |

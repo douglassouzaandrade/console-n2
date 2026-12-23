@@ -51,7 +51,7 @@ Acesse `https://192.168.100.10:8443/`. O procedimento completo, com os pré-requ
 
 ## Testes
 
-- Unitários: `python manage.py test laboratorio painel` (14 testes).
+- Unitários: `python manage.py test laboratorio painel` (21 testes).
 - Regressão contra os serviços reais: `tests/integracao/regressao-site.py`. Última rodada: **59 de 59** (17/12/2026), mais a parada real do SSH com recuperação em 123 s (57 de 57).
 - Laboratório: T-VDI-01 a 04 aprovados; pronto em 40–58 s. Ver [`docs/05-testes.md`](docs/05-testes.md) e `evidencias/`.
 

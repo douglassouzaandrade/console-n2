@@ -22,7 +22,7 @@ laboratorio/       incremento 3
   servico.py       pedidos, capacidade e cota em transação, máquina de estados, trabalhador
   agente.py        cliente HMAC do agente do host (+ teste de conexão antes de enviar)
   convidado.py     SSH ao desktop como provisor: prontidão, informações, usuário RDP
-  views.py, urls.py, templates/, tests.py (14 testes)
+  views.py, urls.py, templates/, tests.py (21 testes no total)
 infra/
   sbin/            scripts restritos instalados em /usr/local/sbin (root)
   agente-host/     agente_lab.py (roda no Windows)
