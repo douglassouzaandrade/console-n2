@@ -2,6 +2,8 @@
 
 Console web para administrar os serviços do laboratório de redes (`empresa.test`) e oferecer desktops Linux sob demanda. Tudo é operado pelo navegador, com efeito verificável nos servidores, autorização por perfil e trilha de auditoria.
 
+![Diagrama da arquitetura do console](docs/relatorio/img/arq-final.png)
+
 **Responsável:** Douglas Souza Andrade · IFCE · Engenharia de Software / Redes
 **Versão apresentada:** tag `entrega-final-n2` (o hash é o do commit marcado pela tag: `git rev-list -n 1 entrega-final-n2`)
 **Repositório:** https://github.com/douglassouzaandrade/console-n2
