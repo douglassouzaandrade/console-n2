@@ -13,7 +13,7 @@ ZONA_REVERSA = "/etc/bind/zones/db.192.168.100"
 BACKUP_DIR = "/var/lib/console-dns"
 RE_NOME = re.compile(r"^(@|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)$")
 RE_FQDN = re.compile(r"^[a-z0-9.-]+\.empresa\.test\.?$")
-PROTEGIDOS = {("@", "SOA"), ("@", "NS"), ("ns1", "A")}
+PROTEGIDOS = {("@", "SOA"), ("@", "NS"), ("ns1", "A"), ("site", "A"), ("correio", "A"), ("mail", "A")}
 
 
 def ler_zona(caminho):
