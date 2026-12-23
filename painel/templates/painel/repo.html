@@ -66,7 +66,7 @@ async function carregar() {
     if (!d.ok) throw new Error(d.erro);
     const e = document.getElementById('estado'); e.innerHTML = '';
     [['Assinatura do índice', d.assinatura_ok ? '✔ Válida' : '✖ Inválida'],
-     ['Índice gerado em', d.indice_data || '–'],
+     ['Índice gerado em', d.indice_data ? (isNaN(new Date(d.indice_data)) ? d.indice_data : new Date(d.indice_data).toLocaleString('pt-BR')) : '–'],
      ['Impressão digital da chave', d.impressao || '–'],
      ['Pacotes', d.pacotes.length], ['Espaço em disco', kb(d.disco_bytes)]]
       .forEach(([k, v]) => { const tr = document.createElement('tr');

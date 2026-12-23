@@ -95,7 +95,8 @@ elif acao == "publicar":
         shutil.chown(destino, "repoadm", "repoadm")
         r = rr("includedeb", DIST, destino)
         if r.returncode != 0:
-            erro("o reprepro recusou o pacote", 3)
+            motivo = [l.strip() for l in (r.stderr or r.stdout or "").splitlines() if l.strip()]
+            erro("o reprepro recusou o pacote" + (": " + motivo[0][:160] if motivo else ""), 3)
         print(json.dumps({"pacote": pkg, "versao": ver, "arquitetura": arq, "sha256": sha}))
     finally:
         for f in (origem, destino):
