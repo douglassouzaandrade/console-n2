@@ -133,11 +133,13 @@ async function carregar() {
     if (tv) {
       tv.innerHTML = '';
       if (!d.versoes.length) linhaVazia(tv, 2, 'Nenhuma versão salva.');
-      d.versoes.slice().reverse().forEach(v => {
-        const tr = document.createElement('tr'); td(tr, v);
+      d.versoes.forEach(v => {
+        const q = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(v);
+        const rot = q ? `${q[3]}/${q[2]}/${q[1]} ${q[4]}:${q[5]}:${q[6]}` : v;
+        const tr = document.createElement('tr'); td(tr, rot);
         const a = document.createElement('td'); const b = document.createElement('button');
         b.type = 'button'; b.className = 'sec'; b.textContent = 'Restaurar';
-        b.onclick = () => confirmar('Restaurar configuração?', 'A configuração do Kea voltará à versão ' + v +
+        b.onclick = () => confirmar('Restaurar configuração?', 'A configuração do Kea voltará à versão de ' + rot +
           ' e o serviço será reiniciado.', () => enviar('{% url "api_dhcp_restaurar" %}', {versao: v}, 'restaurando'));
         a.appendChild(b); tr.appendChild(a); tv.appendChild(tr);
       });
