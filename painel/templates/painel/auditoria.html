@@ -12,7 +12,8 @@
   </select>
   <label for="q">Busca (usuário, ação ou recurso)</label>
   <input id="q" name="q" value="{{ q }}" maxlength="50">
-  <p><button type="submit">Filtrar</button></p>
+  <p><button type="submit">Filtrar</button>
+     <a class="btn" href="?resultado={{ resultado }}&q={{ q|urlencode }}&formato=csv">Baixar CSV</a></p>
 </form>
 <table>
   <thead><tr><th>Instante</th><th>Usuário</th><th>Perfil</th><th>Ação</th><th>Recurso</th><th>Resultado</th><th>Detalhe</th><th>Correlação</th></tr></thead>

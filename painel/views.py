@@ -343,10 +343,27 @@ def pagina_auditoria(request):
     if q:
         qs = qs.filter(Q(acao__icontains=q) | Q(recurso__icontains=q)
                        | Q(usuario__icontains=q))
+    if request.GET.get("formato") == "csv":
+        return _auditoria_csv(qs)
     pag = Paginator(qs, 20).get_page(request.GET.get("pagina"))
     return render(request, "painel/auditoria.html", {
         "perfil": perfil, "pag": pag, "resultado": resultado, "q": q,
         "escopo": "global" if perfil == "administrador" else "suas ações"})
+
+
+def _auditoria_csv(qs):
+    """Exporta os eventos filtrados (no maximo 5000) em CSV para planilha."""
+    import csv
+    from django.http import HttpResponse
+    resp = HttpResponse(content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="auditoria.csv"'
+    resp.write("\ufeff")
+    w = csv.writer(resp, delimiter=";")
+    w.writerow(["instante", "usuario", "perfil", "acao", "recurso", "resultado", "detalhe", "correlacao", "ip"])
+    for e in qs[:5000]:
+        w.writerow([_tz_local(e.instante).strftime("%d/%m/%Y %H:%M:%S"), e.usuario, e.perfil, e.acao,
+                    e.recurso, e.resultado, e.detalhe, e.correlacao, e.ip or ""])
+    return resp
 
 
 from . import tarefas as tarefasmod
