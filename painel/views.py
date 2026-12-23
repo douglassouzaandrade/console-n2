@@ -309,7 +309,20 @@ def api_logs(request):
 def api_operacoes(request):
     perfil = perfil_do_usuario(request.user)
     usuario = None if perfil == "administrador" else request.user.username
-    return JsonResponse({"ok": True, "operacoes": _listar_ops(usuario)})
+    ops = _listar_ops(usuario)
+    if len(ops) < 10:
+        # Completa com as operacoes gravadas na auditoria (sobrevivem ao reinicio do console)
+        qs = Evento.objects.exclude(acao__startswith="GET ").exclude(acao__startswith="POST ") \
+            .exclude(acao__in=("login", "sessao expirada"))
+        if usuario:
+            qs = qs.filter(usuario=usuario)
+        sit = {"ok": "concluida", "falha": "falha", "negado": "falha"}
+        for e in qs[:10 - len(ops)]:
+            ops.append({"id": f"a{e.id}", "usuario": e.usuario, "nome": e.acao,
+                        "estado": sit.get(e.resultado, "falha"),
+                        "inicio": _tz_local(e.instante).strftime("%d/%m %H:%M:%S"),
+                        "duracao_ms": None, "detalhe": e.detalhe})
+    return JsonResponse({"ok": True, "operacoes": ops})
 
 
 from django.core.paginator import Paginator
