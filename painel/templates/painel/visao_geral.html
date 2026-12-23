@@ -3,7 +3,7 @@
 {% block conteudo %}
 <h1>Visão geral do servidor</h1>
 <p id="status">Consultando…</p>
-<div id="aviso" role="alert" style="color:#a00"></div>
+<div id="aviso" role="alert" class="alerta"></div>
 
 <section style="display:flex;gap:1rem;flex-wrap:wrap">
   <div class="card">CPU<br><b id="cpu">–</b></div>
@@ -41,18 +41,28 @@ window.renderOperacoes = function (ops) {
 };
 </script>
 
-<style>.card{border:1px solid #ccc;border-radius:8px;padding:.8rem 1.2rem;min-width:130px}</style>
 <script src="{% static 'painel/chart.umd.js' %}"></script>
 <script>
 const INTERVALO_MS = 5000;
 let ultimaOk = null;
+const cor = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const grafico = new Chart(document.getElementById('grafico'), {
   type: 'line',
   data: {labels: [], datasets: [
-    {label: 'CPU (%)', data: [], borderColor: '#2563eb', tension: .3},
-    {label: 'Memória (%)', data: [], borderColor: '#16a34a', tension: .3}]},
+    {label: 'CPU (%)', data: [], borderColor: cor('--grafcpu'), tension: .3},
+    {label: 'Memória (%)', data: [], borderColor: cor('--grafmem'), tension: .3}]},
   options: {animation: false, scales: {y: {min: 0, max: 100}}}
 });
+function coresGrafico() {
+  const txt = cor('--suave'), grade = cor('--grafgrade');
+  grafico.data.datasets[0].borderColor = cor('--grafcpu');
+  grafico.data.datasets[1].borderColor = cor('--grafmem');
+  grafico.options.plugins.legend.labels.color = txt;
+  for (const e of Object.values(grafico.options.scales)) { e.ticks.color = txt; e.grid.color = grade; }
+  grafico.update('none');
+}
+coresGrafico();
+document.addEventListener('tema', coresGrafico);
 const ICONES = {ativo: '● Ativo', inativo: '○ Inativo', falha: '✖ Falha', desconhecido: '? Desconhecido'};
 
 async function atualizar() {

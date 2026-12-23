@@ -20,13 +20,13 @@ Iniciar, parar e reiniciar ficam na aba <a href="{% url 'pagina_servicos' %}">Se
 <button id="inbox">Recebidas</button>
 <button id="enviados">Enviados</button>
 
-<div id="aviso" role="alert" style="color:#a00;margin:.5rem 0"></div>
+<div id="aviso" role="alert" class="alerta" style="margin:.5rem 0"></div>
 <table border="1" cellpadding="6" style="border-collapse:collapse;margin:.5rem 0">
   <thead><tr><th>De</th><th>Para</th><th>Assunto</th><th>Data</th><th></th></tr></thead>
   <tbody id="lista"></tbody>
 </table>
 
-<div id="leitura" style="border:1px solid #ccc;padding:.8rem;display:none">
+<div id="leitura" style="padding:.8rem;display:none">
   <b id="l_assunto"></b><br>
   <small id="l_meta"></small>
   <pre id="l_corpo" style="white-space:pre-wrap"></pre>
